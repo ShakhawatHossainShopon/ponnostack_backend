@@ -72,7 +72,10 @@ $apiBase = '../api';
 
       <div class="px-3 pt-4 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Dept 1 · Lead Dept</div>
       <button onclick="switchTab('playbook')" id="nav-playbook" class="nav-item w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs border border-transparent hover:bg-slate-50 text-left">
-        <i data-lucide="sparkles" class="w-4 h-4"></i> Playbook & AI Hunt
+        <i data-lucide="sparkles" class="w-4 h-4"></i> AI Lead Hunter
+      </button>
+      <button onclick="switchTab('templates')" id="nav-templates" class="nav-item w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs border border-transparent hover:bg-slate-50 text-left">
+        <i data-lucide="message-square-text" class="w-4 h-4"></i> Outreach Templates
       </button>
       <button onclick="switchTab('get_fb')" id="nav-get_fb" class="nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs border border-transparent hover:bg-slate-50 text-left">
         <span class="flex items-center gap-2.5"><i data-lucide="inbox" class="w-4 h-4"></i> Get FB Profile</span>
@@ -209,10 +212,16 @@ $apiBase = '../api';
         </div>
       </div>
     </div>
+  </section>
 
-    <!-- SECTION 1: OUTREACH TEMPLATES -->
+  <!-- TAB: OUTREACH TEMPLATES -->
+  <section id="tab-templates" class="tab-pane space-y-5">
+    <div>
+      <h1 class="text-xl font-extrabold text-slate-900">Locked Outreach Templates</h1>
+      <p class="text-xs text-slate-500">1-Click Copy Bengali Facebook Comment, Messenger DM & Group Post templates</p>
+    </div>
+
     <div class="space-y-3">
-      <h2 class="text-base font-extrabold text-slate-900">Section 1 · Locked Outreach Templates</h2>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
           <div class="flex items-center justify-between mb-2">
@@ -421,6 +430,7 @@ function switchTab(name) {
   document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
   document.getElementById('tab-' + name)?.classList.add('active');
   document.getElementById('nav-' + name)?.classList.add('active');
+  if (history.replaceState) history.replaceState(null, '', '#' + name);
 }
 
 function copyTpl(id) {
@@ -643,6 +653,9 @@ async function markCurrentLead(status, tpl = 'dm_with_link') {
 }
 
 lucide.createIcons();
+if (window.location.hash && document.getElementById('tab-' + window.location.hash.slice(1))) {
+  switchTab(window.location.hash.slice(1));
+}
 loadData();
 pollHuntStatus();
 setInterval(pollHuntStatus, 4000);
