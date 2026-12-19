@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 /** @var array $currentUser */
+$backendVerFile = dirname(__DIR__, 2) . '/VERSION';
+$backendVersion = is_file($backendVerFile) ? trim((string)file_get_contents($backendVerFile)) : '2.0.1';
 ?>
 <!-- Topbar Navigation (Pure Light Mode - Sticky on Mobile & Desktop) -->
 <header class="bg-white/95 backdrop-blur-md border-b border-slate-200/90 h-16 px-4 sm:px-6 flex items-center justify-between shrink-0 sticky top-0 z-30 shadow-2xs">
@@ -13,7 +15,10 @@ declare(strict_types=1);
         </button>
 
         <div>
-            <h2 class="text-sm font-extrabold text-slate-900"><?= htmlspecialchars($pageTitle ?? 'ড্যাশবোর্ড') ?></h2>
+            <div class="flex items-center gap-2">
+                <h2 class="text-sm font-extrabold text-slate-900"><?= htmlspecialchars($pageTitle ?? 'ড্যাশবোর্ড') ?></h2>
+                <span class="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[#00684A] text-[10px] font-bold font-mono">v<?= htmlspecialchars($backendVersion) ?></span>
+            </div>
             <span class="text-[10px] text-slate-400 hidden sm:block">সিস্টেম ম্যানেজমেন্ট পোর্টাল</span>
         </div>
     </div>

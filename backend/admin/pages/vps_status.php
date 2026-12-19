@@ -2,21 +2,27 @@
 
 declare(strict_types=1);
 
+$backendVerFile = dirname(__DIR__, 2) . '/VERSION';
+$backendVersion = is_file($backendVerFile) ? trim((string)file_get_contents($backendVerFile)) : '2.0.1';
 ?>
 <div class="space-y-6">
     <!-- Header Card (Pure Light Mode) -->
     <div class="bg-white border border-slate-200/90 rounded-3xl p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-100 border border-slate-200 text-slate-700 text-xs font-bold mb-2">
-                <span id="vps-status-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
-                <span id="vps-online-pill">CHECKING...</span>
+            <div class="flex flex-wrap items-center gap-2 mb-2">
+                <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-100 border border-slate-200 text-slate-700 text-xs font-bold">
+                    <span id="vps-status-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+                    <span id="vps-online-pill">CHECKING...</span>
+                </span>
+                <span class="px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[#00684A] text-xs font-bold font-mono">v<?= htmlspecialchars($backendVersion) ?></span>
+                <span id="core-ver-pill" class="px-2.5 py-1 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-bold font-mono">Core: —</span>
             </div>
             <h2 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">Personal VPS &amp; Agent Status</h2>
             <p id="vps-subtitle" class="text-xs text-slate-500 mt-1">Polling /api/vps/status every 5s...</p>
         </div>
         <div class="flex items-center gap-2">
             <span id="vps-mode-pill" class="px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-mono font-semibold text-slate-700">Mode: —</span>
-            <button onclick="fetchVpsStatus()" class="px-3.5 py-2 rounded-xl bg-[#00684A] hover:bg-emerald-800 text-white text-xs font-bold transition">Refresh</button>
+            <button id="btn-vps-refresh" onclick="fetchVpsStatus(true, this)" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#00684A] hover:bg-emerald-800 text-white text-xs font-bold transition disabled:opacity-60">Refresh</button>
         </div>
     </div>
 
@@ -26,7 +32,8 @@ declare(strict_types=1);
             <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">PonnoStack Agent</div>
             <div id="agent-status-val" class="mt-2 text-xl font-extrabold text-slate-900">—</div>
             <div class="mt-2 text-xs text-slate-500 space-y-1">
-                <div class="flex justify-between"><span>Version</span><strong id="agent-ver" class="text-slate-800">—</strong></div>
+                <div class="flex justify-between"><span>Agent Version</span><strong id="agent-ver" class="text-slate-800 font-mono">—</strong></div>
+                <div class="flex justify-between"><span>Core Version</span><strong id="core-ver-card" class="text-slate-800 font-mono">—</strong></div>
                 <div class="flex justify-between"><span>Uptime</span><strong id="agent-uptime" class="text-slate-800">—</strong></div>
             </div>
         </div>
@@ -74,6 +81,7 @@ declare(strict_types=1);
                     <tr class="border-b border-slate-200 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                         <th class="pb-2 pr-3">Service</th>
                         <th class="pb-2 px-3">App</th>
+                        <th class="pb-2 px-3">Version</th>
                         <th class="pb-2 px-3">Status</th>
                         <th class="pb-2 px-3">Port</th>
                         <th class="pb-2 px-3">PID</th>
@@ -81,7 +89,7 @@ declare(strict_types=1);
                     </tr>
                 </thead>
                 <tbody id="vps-services-tbody" class="divide-y divide-slate-100 text-slate-700">
-                    <tr><td colspan="6" class="py-5 text-center text-slate-400">Waiting for heartbeat...</td></tr>
+                    <tr><td colspan="7" class="py-5 text-center text-slate-400">Waiting for heartbeat...</td></tr>
                 </tbody>
             </table>
         </div>
@@ -89,6 +97,8 @@ declare(strict_types=1);
 </div>
 
 <script>
+const VPS_SPINNER = '<svg class="animate-spin h-3.5 w-3.5 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path></svg>';
+
 function fmtSec(sec) {
     sec = Math.max(0, Math.floor(Number(sec || 0)));
     const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
@@ -99,7 +109,13 @@ function escHtml(v) {
     return String(v ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 }
 
-async function fetchVpsStatus() {
+async function fetchVpsStatus(manual = false, btn = null) {
+    let origHtml = '';
+    if (manual && btn) {
+        origHtml = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = `${VPS_SPINNER}<span>Loading...</span>`;
+    }
     try {
         const res = await fetch('../api/vps/status', { cache: 'no-store' });
         const json = await res.json();
@@ -115,11 +131,15 @@ async function fetchVpsStatus() {
             : 'No heartbeat recorded yet';
 
         const ag = d.agent || {};
+        const core = d.core_vps || {};
+        const coreVer = core.version || null;
+        document.getElementById('core-ver-pill').textContent = coreVer ? `Core: v${coreVer}` : 'Core: —';
+        document.getElementById('core-ver-card').textContent = coreVer ? `v${coreVer}` : '—';
+
         document.getElementById('agent-status-val').textContent = d.agent_status || 'OFFLINE';
         document.getElementById('agent-ver').textContent = d.agent_version ? `v${d.agent_version}` : '—';
         document.getElementById('agent-uptime').textContent = ag.uptime_seconds != null ? fmtSec(ag.uptime_seconds) : '—';
 
-        const core = d.core_vps || {};
         const p = core.power || {};
         const h = core.system_health || {};
         document.getElementById('pwr-bat').textContent = p.battery_percent != null ? `${p.battery_percent}%` : '—%';
@@ -139,16 +159,20 @@ async function fetchVpsStatus() {
         document.getElementById('svc-count-pill').textContent = `${svcsWrap.running_count || 0} / ${svcsWrap.enabled_count || 0} active`;
         const tbody = document.getElementById('vps-services-tbody');
         if (!svcs.length) {
-            tbody.innerHTML = '<tr><td colspan="6" class="py-5 text-center text-slate-400">No services reported yet.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="7" class="py-5 text-center text-slate-400">No services reported yet.</td></tr>';
         } else {
             tbody.innerHTML = svcs.map(s => {
                 const st = s.runtime_status || s.status || 'STOPPED';
                 const badge = st === 'RUNNING'
                     ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                     : 'bg-slate-100 text-slate-600 border-slate-200';
+                const verHtml = s.version
+                    ? `<span class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 font-mono text-[11px] font-bold">v${escHtml(s.version)}</span>`
+                    : '—';
                 return `<tr>
                     <td class="py-2.5 pr-3 font-semibold text-slate-900">${escHtml(s.display_name || s.service_id)}</td>
                     <td class="py-2.5 px-3">${escHtml(s.owner_app || '—')}</td>
+                    <td class="py-2.5 px-3">${verHtml}</td>
                     <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full border text-[11px] font-semibold ${badge}">${escHtml(st)}</span></td>
                     <td class="py-2.5 px-3 font-mono">${s.local_port || '—'}</td>
                     <td class="py-2.5 px-3 font-mono">${s.pid || '—'}</td>
@@ -158,9 +182,14 @@ async function fetchVpsStatus() {
         }
     } catch (e) {
         console.error(e);
+    } finally {
+        if (manual && btn) {
+            btn.disabled = false;
+            btn.innerHTML = origHtml || 'Refresh';
+        }
     }
 }
 
-fetchVpsStatus();
-setInterval(fetchVpsStatus, 5000);
+fetchVpsStatus(false);
+setInterval(() => fetchVpsStatus(false), 5000);
 </script>

@@ -1,0 +1,8 @@
+# Ponnostack Backend (`v2.0.1`)
+
+Multi-tenant SaaS & e-commerce backend (`backend/`) with Pure Light Mode Admin Portal (`backend/admin/`) and Personal VPS Bridge (`/api/vps/sync`, `/api/vps/status`, `index.php?page=vps_status`).
+
+## Release Log
+- **`v2.0.1`**: Added live `v2.0.1` version badge in `topbar.php` and `vps_status.php`, `core_version` + `agent_version` + per-service `Version` column, and `Loading...` spinner on manual refresh.
+- **`v2.0.0`**: Added Personal VPS Status Bridge (`Migration::run()` `vps_core_snapshots`, `VpsController`, `Routes/vps.php`, and `admin/pages/vps_status.php`).
+- **`v1.0.0`**: Initial Ponnostack platform backend & admin portal.
