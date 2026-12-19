@@ -16,6 +16,7 @@ $backendVersion = is_file($backendVerFile) ? trim((string)file_get_contents($bac
                 </span>
                 <span class="px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[#00684A] text-xs font-bold font-mono">v<?= htmlspecialchars($backendVersion) ?></span>
                 <span id="core-ver-pill" class="px-2.5 py-1 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-bold font-mono">Core: —</span>
+                <span id="ai-brain-pill" class="px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200 text-slate-600 text-xs font-bold font-mono">AI Brain: —</span>
             </div>
             <h2 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">Personal VPS &amp; Agent Status</h2>
             <p id="vps-subtitle" class="text-xs text-slate-500 mt-1">Polling /api/vps/status every 5s...</p>
@@ -34,6 +35,7 @@ $backendVersion = is_file($backendVerFile) ? trim((string)file_get_contents($bac
             <div class="mt-2 text-xs text-slate-500 space-y-1">
                 <div class="flex justify-between"><span>Agent Version</span><strong id="agent-ver" class="text-slate-800 font-mono">—</strong></div>
                 <div class="flex justify-between"><span>Core Version</span><strong id="core-ver-card" class="text-slate-800 font-mono">—</strong></div>
+                <div class="flex justify-between"><span>AI Brain (Gemini)</span><strong id="ai-brain-card" class="text-slate-800 font-mono">—</strong></div>
                 <div class="flex justify-between"><span>Uptime</span><strong id="agent-uptime" class="text-slate-800">—</strong></div>
             </div>
         </div>
@@ -131,6 +133,28 @@ async function fetchVpsStatus(manual = false, btn = null) {
             : 'No heartbeat recorded yet';
 
         const ag = d.agent || {};
+        const ai = ag.ai_status || {};
+        const aiConnected = Boolean(ai.gemini_connected);
+        const aiModel = ai.ai_model || 'gemini-2.5-flash';
+        const aiPill = document.getElementById('ai-brain-pill');
+        const aiCard = document.getElementById('ai-brain-card');
+        if (ai.gemini_connected === true) {
+            aiPill.textContent = `AI Brain: CONNECTED (${aiModel})`;
+            aiPill.className = 'px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[#00684A] text-xs font-bold font-mono';
+            aiCard.textContent = `CONNECTED (${aiModel})`;
+            aiCard.className = 'text-[#00684A] font-mono';
+        } else if (ai.last_ai_error) {
+            aiPill.textContent = `AI Brain: ERROR (${aiModel})`;
+            aiPill.className = 'px-2.5 py-1 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold font-mono';
+            aiCard.textContent = `ERROR (${aiModel})`;
+            aiCard.className = 'text-rose-700 font-mono';
+        } else {
+            aiPill.textContent = `AI Brain: STANDBY`;
+            aiPill.className = 'px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200 text-slate-600 text-xs font-bold font-mono';
+            aiCard.textContent = aiModel;
+            aiCard.className = 'text-slate-800 font-mono';
+        }
+
         const core = d.core_vps || {};
         const coreVer = core.version || null;
         document.getElementById('core-ver-pill').textContent = coreVer ? `Core: v${coreVer}` : 'Core: —';
