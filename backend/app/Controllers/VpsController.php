@@ -14,6 +14,14 @@ class VpsController extends Controller
     {
         $expectedKey = trim((string)Env::get('VPS_API_KEY', ''));
         $providedKey = trim((string)($_SERVER['HTTP_X_VPS_KEY'] ?? ''));
+        if ($providedKey === '' && function_exists('getallheaders')) {
+            foreach (getallheaders() as $hName => $hVal) {
+                if (strtolower((string)$hName) === 'x-vps-key') {
+                    $providedKey = trim((string)$hVal);
+                    break;
+                }
+            }
+        }
 
         if ($expectedKey === '' || !hash_equals($expectedKey, $providedKey)) {
             $this->error('Unauthorized VPS Key', 401);
