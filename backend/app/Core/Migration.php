@@ -324,6 +324,22 @@ class Migration
         $db->exec($sqlOrderItems);
         $logs[] = "Table 'order_items' verified / created successfully.";
 
+        // 13. Create 'vps_core_snapshots' table if not exists
+        $sqlVpsCore = "CREATE TABLE IF NOT EXISTS `vps_core_snapshots` (
+            `id` INT PRIMARY KEY DEFAULT 1,
+            `agent_name` VARCHAR(100) NOT NULL DEFAULT 'ponnostack_agent',
+            `agent_version` VARCHAR(32) DEFAULT NULL,
+            `agent_status` VARCHAR(32) NOT NULL DEFAULT 'OFFLINE',
+            `vps_status` VARCHAR(32) NOT NULL DEFAULT 'OFFLINE',
+            `vps_mode` VARCHAR(32) DEFAULT NULL,
+            `core_json` LONGTEXT DEFAULT NULL,
+            `agent_json` LONGTEXT DEFAULT NULL,
+            `last_heartbeat` TIMESTAMP NULL DEFAULT NULL,
+            `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;";
+        $db->exec($sqlVpsCore);
+        $logs[] = "Table 'vps_core_snapshots' verified / created successfully.";
+
         return $logs;
     }
 }

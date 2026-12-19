@@ -55,6 +55,10 @@ $pageRegistry = [
         'title' => 'প্ল্যাটফর্ম সেটিংস | Ponnostack',
         'file'  => 'settings.php',
     ],
+    'vps_status' => [
+        'title' => 'Personal VPS Status | Ponnostack',
+        'file'  => 'vps_status.php',
+    ],
 ];
 
 if (!array_key_exists($activePage, $pageRegistry)) {

@@ -108,6 +108,13 @@ $platformNav = [
         'icon'  => 'settings',
         'url'   => 'index.php?page=settings',
     ],
+    [
+        'id'    => 'vps_status',
+        'label' => 'VPS Status',
+        'sub'   => 'Core-VPS & Agent',
+        'icon'  => 'server',
+        'url'   => 'index.php?page=vps_status',
+    ],
 ];
 ?>
 <!-- Sidebar Overlay for Mobile -->
