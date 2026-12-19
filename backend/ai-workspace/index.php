@@ -77,6 +77,9 @@ $apiBase = '../api';
       <button onclick="switchTab('templates')" id="nav-templates" class="nav-item w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs border border-transparent hover:bg-slate-50 text-left">
         <i data-lucide="message-square-text" class="w-4 h-4"></i> Outreach Templates
       </button>
+      <button onclick="switchTab('keywords')" id="nav-keywords" class="nav-item w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs border border-transparent hover:bg-slate-50 text-left">
+        <i data-lucide="key-round" class="w-4 h-4"></i> Keywords & AI Research
+      </button>
       <button onclick="switchTab('get_fb')" id="nav-get_fb" class="nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs border border-transparent hover:bg-slate-50 text-left">
         <span class="flex items-center gap-2.5"><i data-lucide="inbox" class="w-4 h-4"></i> Get FB Profile</span>
         <span id="badge-staged" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">0</span>
@@ -296,6 +299,76 @@ https://demo.ponnostack.shop
 
 আপনার পেজের জন্য রেডি করতে চাইলে কমেন্টে জানান অথবা সরাসরি ইনবক্স করুন!</pre>
       </div>
+    </div>
+  </section>
+
+  <!-- TAB: KEYWORDS & AI RESEARCH -->
+  <section id="tab-keywords" class="tab-pane space-y-6">
+    <div>
+      <h1 class="text-xl font-extrabold text-slate-900">Keywords & Gemini AI Research</h1>
+      <p class="text-xs text-slate-500">Research high-converting BD keywords with Gemini AI or input 4–5 keywords manually, then load them into AI Lead Hunter.</p>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <!-- GEMINI AI RESEARCH -->
+      <div class="bg-white p-6 rounded-2xl border border-emerald-200 shadow-xs space-y-4">
+        <h2 class="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+          <i data-lucide="sparkles" class="w-4 h-4 text-emerald-700"></i> Research & Auto-Import with Gemini AI
+        </h2>
+        <div class="space-y-3">
+          <div>
+            <label class="text-[11px] font-bold text-slate-500">Niche / Product Topic</label>
+            <input id="kw-res-topic" type="text" placeholder="e.g. Women Saree, Panjabi, Organic Food, Gadgets" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 text-xs outline-none focus:ring-2 focus:ring-emerald-500">
+          </div>
+          <div>
+            <label class="text-[11px] font-bold text-slate-500">Target Method</label>
+            <select id="kw-res-method" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium">
+              <option value="meta_ads">Meta Ad Library (meta_ads)</option>
+              <option value="fb_search">Facebook Search (fb_search)</option>
+              <option value="google_maps">Google Maps (google_maps)</option>
+            </select>
+          </div>
+          <button onclick="researchKeywordsAI(this)" class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold">
+            <i data-lucide="wand-2" class="w-4 h-4"></i> Research & Import Keywords with Gemini
+          </button>
+          <div id="kw-res-status" class="text-xs text-slate-500 hidden bg-slate-50 p-3 rounded-xl border border-slate-200"></div>
+        </div>
+      </div>
+
+      <!-- MANUAL 4-5 KEYWORDS INPUT -->
+      <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+        <h2 class="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+          <i data-lucide="keyboard" class="w-4 h-4 text-slate-700"></i> Manual Input (4–5 Keywords)
+        </h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <input id="mkw-1" type="text" placeholder="Keyword 1 (e.g. শাড়ী অনলাইন শপ)" class="px-3 py-2 rounded-xl border border-slate-200 text-xs outline-none">
+          <input id="mkw-2" type="text" placeholder="Keyword 2 (e.g. পাঞ্জাবি কালেকশন)" class="px-3 py-2 rounded-xl border border-slate-200 text-xs outline-none">
+          <input id="mkw-3" type="text" placeholder="Keyword 3 (e.g. ক্যাশ অন ডেলিভারি)" class="px-3 py-2 rounded-xl border border-slate-200 text-xs outline-none">
+          <input id="mkw-4" type="text" placeholder="Keyword 4 (e.g. স্কিনকেয়ার বিডি)" class="px-3 py-2 rounded-xl border border-slate-200 text-xs outline-none">
+          <input id="mkw-5" type="text" placeholder="Keyword 5 (optional)" class="sm:col-span-2 px-3 py-2 rounded-xl border border-slate-200 text-xs outline-none">
+        </div>
+        <div class="flex items-center justify-between gap-3">
+          <select id="mkw-method" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium">
+            <option value="meta_ads">Meta Ads</option>
+            <option value="fb_search">FB Search</option>
+            <option value="google_maps">Google Maps</option>
+          </select>
+          <button onclick="saveManualKeywords(this)" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">
+            ✓ Import Manual Keywords
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SAVED KEYWORDS LIBRARY -->
+    <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-sm font-extrabold text-slate-900">Saved Keywords Library (<span id="kw-lib-count">0</span>)</h2>
+        <button onclick="loadSelectedIntoHunter()" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold">
+          → Load Selected (up to 5) into AI Hunter
+        </button>
+      </div>
+      <div id="kw-lib-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs"></div>
     </div>
   </section>
 
@@ -652,11 +725,85 @@ async function markCurrentLead(status, tpl = 'dm_with_link') {
   loadData();
 }
 
+async function loadKeywordsLib() {
+  try {
+    const r = await fetch(`${API}/leads/keywords`);
+    const j = await r.json();
+    const list = j.data?.keywords || [];
+    document.getElementById('kw-lib-count').textContent = list.length;
+    document.getElementById('kw-lib-grid').innerHTML = list.length ? list.map(k => `
+      <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200">
+        <label class="flex items-center gap-2 min-w-0 cursor-pointer">
+          <input type="checkbox" class="kw-lib-chk accent-emerald-700" value="${k.keyword}">
+          <span class="truncate font-semibold text-slate-800">${k.keyword}</span>
+        </label>
+        <div class="flex items-center gap-2 shrink-0">
+          <span class="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[10px] text-slate-500">${k.method_type}</span>
+          <button onclick="deleteKeyword(${k.id})" class="text-rose-600 hover:underline text-[11px] font-bold">×</button>
+        </div>
+      </div>`).join('') : '<div class="text-slate-400">No keywords saved yet.</div>';
+  } catch (e) {}
+}
+
+async function researchKeywordsAI(btn) {
+  const topic = document.getElementById('kw-res-topic').value.trim();
+  const method_type = document.getElementById('kw-res-method').value;
+  const st = document.getElementById('kw-res-status');
+  btn.disabled = true;
+  st.classList.remove('hidden');
+  st.textContent = 'Queued Gemini AI keyword research... waiting for PonnoStack Agent (~5s)';
+  try {
+    await fetch(`${API}/leads/keywords/research`, {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ topic, method_type })
+    });
+    setTimeout(async () => {
+      await loadKeywordsLib();
+      st.textContent = 'Gemini AI keywords researched & imported into Saved Keywords Library!';
+      toast('Gemini researched & imported keywords!');
+      btn.disabled = false;
+    }, 6500);
+  } catch (e) { btn.disabled = false; }
+}
+
+async function saveManualKeywords(btn) {
+  const kws = [1,2,3,4,5].map(i => document.getElementById(`mkw-${i}`).value.trim()).filter(Boolean);
+  if (!kws.length) return toast('Enter at least 1 keyword', 'err');
+  const method_type = document.getElementById('mkw-method').value;
+  btn.disabled = true;
+  try {
+    const r = await fetch(`${API}/leads/keywords/import`, {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ keywords: kws, method_type })
+    });
+    const j = await r.json();
+    toast(j.message || 'Keywords imported');
+    [1,2,3,4,5].forEach(i => document.getElementById(`mkw-${i}`).value = '');
+    loadKeywordsLib();
+  } finally { btn.disabled = false; }
+}
+
+async function deleteKeyword(id) {
+  await fetch(`${API}/leads/keywords/delete`, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ id }) });
+  loadKeywordsLib();
+}
+
+function loadSelectedIntoHunter() {
+  const picked = Array.from(document.querySelectorAll('.kw-lib-chk:checked')).map(c => c.value).slice(0, 5);
+  if (!picked.length) return toast('Select 1–5 keywords first', 'err');
+  for (let i = 0; i < 5; i++) {
+    document.getElementById(`kw-${i+1}`).value = picked[i] || '';
+  }
+  switchTab('playbook');
+  toast(`Loaded ${picked.length} keywords into AI Lead Hunter!`);
+}
+
 lucide.createIcons();
 if (window.location.hash && document.getElementById('tab-' + window.location.hash.slice(1))) {
   switchTab(window.location.hash.slice(1));
 }
 loadData();
+loadKeywordsLib();
 pollHuntStatus();
 setInterval(pollHuntStatus, 4000);
 setInterval(loadData, 10000);

@@ -343,6 +343,78 @@ class LeadController extends Controller
         $this->success(['keywords' => $rows], 'Shuffled keywords');
     }
 
+    public function listKeywords(): void
+    {
+        $db = Database::getConnection();
+        $rows = $db->query("SELECT `id`, `method_type`, `keyword`, `created_at` FROM `keywords` WHERE `is_active` = 1 ORDER BY `id` DESC LIMIT 200")->fetchAll();
+        $this->success(['keywords' => $rows], 'Keywords list');
+    }
+
+    public function importKeywords(): void
+    {
+        $body = $this->getJsonBody();
+        $rawList = $body['keywords'] ?? [];
+        if (is_string($rawList)) {
+            $rawList = preg_split('/[\r\n,]+/', $rawList) ?: [];
+        }
+        $method = trim((string)($body['method_type'] ?? 'meta_ads'));
+        if (!in_array($method, ['meta_ads', 'fb_search', 'google_maps'], true)) {
+            $method = 'meta_ads';
+        }
+        $db = Database::getConnection();
+        $ins = $db->prepare("INSERT IGNORE INTO `keywords` (`method_type`, `keyword`) VALUES (?, ?)");
+        $added = 0;
+        foreach ((array)$rawList as $kw) {
+            $clean = mb_substr(trim((string)$kw), 0, 200);
+            if ($clean === '') {
+                continue;
+            }
+            $ins->execute([$method, $clean]);
+            if ($ins->rowCount() > 0) {
+                $added++;
+            }
+        }
+        $this->success(['added' => $added], "Imported {$added} keywords");
+    }
+
+    public function deleteKeyword(): void
+    {
+        $body = $this->getJsonBody();
+        $id = (int)($body['id'] ?? 0);
+        if ($id <= 0) {
+            $this->error('Invalid keyword id', 422);
+            return;
+        }
+        Database::getConnection()->prepare("DELETE FROM `keywords` WHERE `id` = ?")->execute([$id]);
+        $this->success(['deleted' => $id], 'Keyword deleted');
+    }
+
+    public function researchKeywords(): void
+    {
+        $body = $this->getJsonBody();
+        $topic = trim((string)($body['topic'] ?? 'BD F-Commerce')) ?: 'BD F-Commerce';
+        $method = trim((string)($body['method_type'] ?? 'meta_ads'));
+        if (!in_array($method, ['meta_ads', 'fb_search', 'google_maps'], true)) {
+            $method = 'meta_ads';
+        }
+        $batchId = 'kw_' . date('Ymd_His') . '_' . substr(bin2hex(random_bytes(3)), 0, 6);
+        $db = Database::getConnection();
+        $db->exec("UPDATE `lead_hunt_jobs` SET `status` = 'STOPPED' WHERE `status` = 'PENDING'");
+        $stmt = $db->prepare("
+            INSERT INTO `lead_hunt_jobs`
+                (`batch_id`, `keywords_json`, `sources_json`, `target_limit`, `status`, `current_keyword`, `current_source`, `current_step`, `timeline_json`)
+            VALUES
+                (:bid, :kws, :srcs, 8, 'PENDING', :topic, 'gemini_research', 'Queued Gemini keyword research...', '[]')
+        ");
+        $stmt->execute([
+            ':bid'   => $batchId,
+            ':kws'   => json_encode([$topic, $method], JSON_UNESCAPED_UNICODE),
+            ':srcs'  => json_encode(['keyword_research']),
+            ':topic' => $topic,
+        ]);
+        $this->success(['batch_id' => $batchId], 'Gemini keyword research queued');
+    }
+
     public function listLeads(): void
     {
         $status = trim((string)($_GET['status'] ?? ''));
