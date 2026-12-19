@@ -115,6 +115,13 @@ $platformNav = [
         'icon'  => 'server',
         'url'   => 'index.php?page=vps_status',
     ],
+    [
+        'id'    => 'ai_workspace',
+        'label' => 'AI Workspace',
+        'sub'   => 'Lead Dept & Agents',
+        'icon'  => 'bot',
+        'url'   => '../ai-workspace/index.php',
+    ],
 ];
 ?>
 <!-- Sidebar Overlay for Mobile -->

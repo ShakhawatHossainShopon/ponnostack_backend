@@ -1,0 +1,652 @@
+<?php
+
+declare(strict_types=1);
+
+$backendRoot = dirname(__DIR__);
+require_once $backendRoot . '/app/Core/Autoloader.php';
+\App\Core\Autoloader::register();
+
+$envPath = file_exists($backendRoot . '/.env') ? $backendRoot . '/.env' : dirname($backendRoot) . '/.env';
+\App\Core\Env::load($envPath);
+
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+if (empty($_SESSION['admin_user'])) {
+    header('Location: ../admin/login.php');
+    exit;
+}
+
+try {
+    \App\Core\Migration::run();
+} catch (\Throwable $e) {
+}
+
+$versionFile = $backendRoot . '/VERSION';
+$appVersion = file_exists($versionFile) ? trim((string)file_get_contents($versionFile)) : '2.1.0';
+$apiBase = '../api';
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PonnoStack AI Workspace — Lead Dept & Agents (v<?= htmlspecialchars($appVersion) ?>)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; background: #f8fafc; color: #0f172a; }
+    .nav-item.active { background: #ecfdf5; color: #065f46; border-color: #a7f3d0; font-weight: 700; }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+    .spinner { animation: spin 0.8s linear infinite; }
+    @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body class="min-h-screen flex bg-slate-50 text-slate-900">
+
+<!-- Sidebar (Pure Light Mode) -->
+<aside class="w-64 bg-white border-r border-slate-200 flex flex-col justify-between shrink-0 sticky top-0 h-screen">
+  <div>
+    <div class="h-16 px-5 flex items-center justify-between border-b border-slate-100">
+      <div class="flex items-center space-x-2.5">
+        <div class="w-9 h-9 rounded-xl bg-emerald-700 text-white flex items-center justify-center font-extrabold shadow-sm">
+          <i data-lucide="bot" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <div class="text-sm font-extrabold text-slate-900 leading-tight">AI Workspace</div>
+          <span class="text-[10px] font-bold text-emerald-700 uppercase tracking-wider">v<?= htmlspecialchars($appVersion) ?> · Light Mode</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="p-3 space-y-1">
+      <div class="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Workspace</div>
+      <button onclick="switchTab('overview')" id="nav-overview" class="nav-item active w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs border border-transparent hover:bg-slate-50 text-left">
+        <i data-lucide="layout-dashboard" class="w-4 h-4"></i> Overview
+      </button>
+      <button onclick="switchTab('vps')" id="nav-vps" class="nav-item w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs border border-transparent hover:bg-slate-50 text-left">
+        <i data-lucide="cpu" class="w-4 h-4"></i> VPS & AI Brain
+      </button>
+
+      <div class="px-3 pt-4 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Dept 1 · Lead Dept</div>
+      <button onclick="switchTab('playbook')" id="nav-playbook" class="nav-item w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs border border-transparent hover:bg-slate-50 text-left">
+        <i data-lucide="sparkles" class="w-4 h-4"></i> Playbook & AI Hunt
+      </button>
+      <button onclick="switchTab('get_fb')" id="nav-get_fb" class="nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs border border-transparent hover:bg-slate-50 text-left">
+        <span class="flex items-center gap-2.5"><i data-lucide="inbox" class="w-4 h-4"></i> Get FB Profile</span>
+        <span id="badge-staged" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">0</span>
+      </button>
+      <button onclick="switchTab('quickly')" id="nav-quickly" class="nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs border border-transparent hover:bg-slate-50 text-left">
+        <span class="flex items-center gap-2.5"><i data-lucide="send" class="w-4 h-4"></i> QuicklyTool</span>
+        <span id="badge-pending" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">0</span>
+      </button>
+      <button onclick="switchTab('analytics')" id="nav-analytics" class="nav-item w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs border border-transparent hover:bg-slate-50 text-left">
+        <i data-lucide="bar-chart-3" class="w-4 h-4"></i> Analytics
+      </button>
+    </div>
+  </div>
+
+  <div class="p-3 border-t border-slate-100">
+    <a href="../admin/index.php?page=dashboard" class="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
+      <i data-lucide="arrow-left" class="w-4 h-4"></i> Back to Admin
+    </a>
+  </div>
+</aside>
+
+<!-- Main Content -->
+<main class="flex-1 p-6 max-w-7xl mx-auto w-full overflow-y-auto">
+  <!-- Toast Container -->
+  <div id="toast-box" class="fixed top-4 right-4 z-50 space-y-2"></div>
+
+  <!-- TAB: OVERVIEW -->
+  <section id="tab-overview" class="tab-pane active space-y-5">
+    <div class="flex items-center justify-between">
+      <div>
+        <h1 class="text-xl font-extrabold text-slate-900">AI Workspace Overview</h1>
+        <p class="text-xs text-slate-500">PonnoStack Autonomous Lead Discovery & Messenger Outreach Portal</p>
+      </div>
+      <button onclick="switchTab('playbook')" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-sm">
+        + Start AI Lead Hunt
+      </button>
+    </div>
+
+    <div id="overview-kpis" class="grid grid-cols-2 md:grid-cols-5 gap-4">
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs"><div class="text-xs text-slate-500">Staged (Review)</div><div id="ov-staged" class="text-2xl font-extrabold text-amber-600 mt-1">0</div></div>
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs"><div class="text-xs text-slate-500">Pending Queue</div><div id="ov-pending" class="text-2xl font-extrabold text-emerald-700 mt-1">0</div></div>
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs"><div class="text-xs text-slate-500">Sent Today</div><div id="ov-today" class="text-2xl font-extrabold text-blue-600 mt-1">0</div></div>
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs"><div class="text-xs text-slate-500">Replied / Interested</div><div id="ov-replied" class="text-2xl font-extrabold text-indigo-600 mt-1">0</div></div>
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs"><div class="text-xs text-slate-500">Agent Status</div><div id="ov-agent" class="text-sm font-extrabold text-slate-700 mt-2">Checking...</div></div>
+    </div>
+  </section>
+
+  <!-- TAB: VPS & AI BRAIN -->
+  <section id="tab-vps" class="tab-pane space-y-5">
+    <h1 class="text-xl font-extrabold text-slate-900">VPS & Gemini AI Brain</h1>
+    <div id="vps-card" class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+      <div class="animate-pulse space-y-3">
+        <div class="h-4 bg-slate-200 rounded w-1/3"></div>
+        <div class="h-4 bg-slate-200 rounded w-1/2"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB: PLAYBOOK & AI HUNT -->
+  <section id="tab-playbook" class="tab-pane space-y-6">
+    <div>
+      <h1 class="text-xl font-extrabold text-slate-900">Playbook & AI Lead Generator</h1>
+      <p class="text-xs text-slate-500">Section 1: Outreach Templates · Section 2: 5-Keyword AI Lead Hunter (BD Facebook Pages with NO Website)</p>
+    </div>
+
+    <!-- SECTION 2: AI GENERATE LEADS -->
+    <div class="bg-white p-6 rounded-2xl border border-emerald-200 shadow-xs space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base font-extrabold text-slate-900 flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+            AI Generate Leads (FB Page + No Website Hunter)
+          </h2>
+          <p class="text-xs text-slate-500">Hunts across Meta Ad Library, Facebook Search & Google Maps (filtering out businesses that already have websites)</p>
+        </div>
+        <button type="button" onclick="shuffleKeywords(this)" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">
+          <i data-lucide="shuffle" class="w-3.5 h-3.5"></i> Shuffle / Load Saved Keywords
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        <div><label class="text-[11px] font-bold text-slate-500">Keyword 1</label><input id="kw-1" type="text" value="ক্যাশ অন ডেলিভারি" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-emerald-500 outline-none"></div>
+        <div><label class="text-[11px] font-bold text-slate-500">Keyword 2</label><input id="kw-2" type="text" value="পাঞ্জাবি কালেকশন" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-emerald-500 outline-none"></div>
+        <div><label class="text-[11px] font-bold text-slate-500">Keyword 3</label><input id="kw-3" type="text" value="থ্রি পিস কালেকশন" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-emerald-500 outline-none"></div>
+        <div><label class="text-[11px] font-bold text-slate-500">Keyword 4</label><input id="kw-4" type="text" value="স্কিনকেয়ার প্রোডাক্টস" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-emerald-500 outline-none"></div>
+        <div><label class="text-[11px] font-bold text-slate-500">Keyword 5</label><input id="kw-5" type="text" value="অর্গানিক ফুড বিডি" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-emerald-500 outline-none"></div>
+      </div>
+
+      <div class="flex flex-wrap items-end justify-between gap-4 pt-1">
+        <div class="flex flex-wrap items-center gap-4">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-500 mb-1">Sources</label>
+            <div class="flex items-center gap-3 text-xs font-medium">
+              <label class="inline-flex items-center gap-1.5"><input type="checkbox" id="src-meta" checked class="accent-emerald-700"> Meta Ads</label>
+              <label class="inline-flex items-center gap-1.5"><input type="checkbox" id="src-fb" checked class="accent-emerald-700"> FB Search</label>
+              <label class="inline-flex items-center gap-1.5"><input type="checkbox" id="src-maps" checked class="accent-emerald-700"> Google Maps</label>
+            </div>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-500 mb-1">Lead Limit</label>
+            <input id="hunt-limit" type="number" min="5" max="100" value="50" class="w-24 px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold outline-none">
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button id="btn-start-hunt" onclick="startHunt(this)" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-sm cursor-pointer">
+            <i data-lucide="play" class="w-4 h-4"></i> Generate Leads with AI Agent
+          </button>
+          <button id="btn-stop-hunt" onclick="stopHunt(this)" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold cursor-pointer">
+            <i data-lucide="square" class="w-3.5 h-3.5"></i> Stop Hunt
+          </button>
+        </div>
+      </div>
+
+      <!-- LIVE AGENT HUNT STATUS & TIMELINE -->
+      <div id="hunt-status-panel" class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span id="hunt-state-pill" class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-slate-200 text-slate-700">IDLE</span>
+            <span id="hunt-step-text" class="text-xs font-semibold text-slate-700">Ready to start</span>
+          </div>
+          <div class="text-xs text-slate-500">
+            Found <strong id="hunt-found" class="text-emerald-700">0</strong> / <span id="hunt-target">50</span> Qualified (No Website)
+            · Filtered (Has Website): <strong id="hunt-skip-web" class="text-amber-700">0</strong>
+            · Invalid/Foreign: <strong id="hunt-skip-inv" class="text-slate-600">0</strong>
+          </div>
+        </div>
+        <div class="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
+          <div id="hunt-progress-bar" class="bg-emerald-600 h-2 transition-all duration-300" style="width: 0%"></div>
+        </div>
+        <div id="hunt-timeline" class="max-h-48 overflow-y-auto space-y-1.5 text-xs text-slate-600">
+          <div class="text-slate-400 italic">No timeline events yet.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SECTION 1: OUTREACH TEMPLATES -->
+    <div class="space-y-3">
+      <h2 class="text-base font-extrabold text-slate-900">Section 1 · Locked Outreach Templates</h2>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold text-slate-800">ফেসবুক কমেন্ট (ভার্সন ১ — লিংক ছাড়া)</span>
+            <button onclick="copyTpl('tpl-c1')" class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold">কপি</button>
+          </div>
+          <pre id="tpl-c1" class="whitespace-pre-wrap text-xs text-slate-600 font-sans bg-slate-50 p-3 rounded-xl border border-slate-100">ওয়েবসাইটের সাথে অর্ডার ম্যানেজমেন্ট ও স্টক ম্যানেজমেন্টসহ সবকিছু মাসে মাত্র ২০০ টাকায় পেতে চাইলে ইনবক্সে যোগাযোগ করুন।</pre>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold text-slate-800">ফেসবুক কমেন্ট (ভার্সন ২ — লিংকসহ)</span>
+            <button onclick="copyTpl('tpl-c2')" class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold">কপি</button>
+          </div>
+          <pre id="tpl-c2" class="whitespace-pre-wrap text-xs text-slate-600 font-sans bg-slate-50 p-3 rounded-xl border border-slate-100">ওয়েবসাইটের সাথে অর্ডার ম্যানেজমেন্ট ও স্টক ম্যানেজমেন্টসহ সবকিছু মাসে মাত্র ২০০ টাকায় পেতে চাইলে ইনবক্সে যোগাযোগ করুন।
+
+👉 https://ponnostack.shop</pre>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold text-slate-800">মেসেঞ্জার ডিএম (ভার্সন ১ — লিংক ছাড়া)</span>
+            <button onclick="copyTpl('tpl-dm1')" class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold">কপি</button>
+          </div>
+          <pre id="tpl-dm1" class="whitespace-pre-wrap text-xs text-slate-600 font-sans bg-slate-50 p-3 rounded-xl border border-slate-100">আসসালামু আলাইকুম!
+
+আপনার পেজটি দেখলাম, কাজ খুব ভালো হচ্ছে। তবে আলাদা কোনো ওয়েবসাইট চোখে পড়ল না।
+
+মাসে মাত্র ২০০ টাকার মধ্যেই সুন্দর ওয়েবসাইট, অর্ডার ম্যানেজমেন্ট ও স্টক ম্যানেজমেন্টসহ সবকিছু রেডি করে নিতে চাইলে জানাতে পারেন, ডেমো দেখিয়ে দেব!</pre>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold text-slate-800">মেসেঞ্জার ডিএম (ভার্সন ২ — লিংকসহ)</span>
+            <button onclick="copyTpl('tpl-dm2')" class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold">কপি</button>
+          </div>
+          <pre id="tpl-dm2" class="whitespace-pre-wrap text-xs text-slate-600 font-sans bg-slate-50 p-3 rounded-xl border border-slate-100">আসসালামু আলাইকুম!
+
+আপনার পেজটি দেখলাম, কাজ খুব ভালো হচ্ছে। তবে আলাদা কোনো ওয়েবসাইট চোখে পড়ল না।
+
+মাসে মাত্র ২০০ টাকার মধ্যেই সুন্দর ওয়েবসাইট, অর্ডার ম্যানেজমেন্ট ও স্টক ম্যানেজমেন্টসহ সবকিছু পেয়ে যাবেন।
+
+👉 আমাদের প্ল্যাটফর্ম:
+https://ponnostack.shop
+
+👉 লাইভ ডেমো দেখতে পারেন:
+https://demo.ponnostack.shop
+
+পছন্দ হলে জানাবেন, আপনার পেজের জন্যও সম্পূর্ণ রেডি করে দিতে পারব!</pre>
+        </div>
+      </div>
+
+      <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-bold text-slate-800">ফেসবুক গ্রুপ পোস্ট</span>
+          <button onclick="copyTpl('tpl-gp')" class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold">কপি</button>
+        </div>
+        <pre id="tpl-gp" class="whitespace-pre-wrap text-xs text-slate-600 font-sans bg-slate-50 p-3 rounded-xl border border-slate-100">ফেসবুক পেজে ইনবক্সে মেসেজ নিয়ে অর্ডার নিতে গিয়ে কি সময় ও কাস্টমার দুই-ই নষ্ট হচ্ছে?
+
+এখন আর হাজার হাজার টাকা খরচ করে ওয়েবসাইট বানাতে হবে না! বাংলাদেশি অনলাইন উদ্যোক্তাদের জন্য 'পণ্যস্ট্যাক' নিয়ে এলো মাসে মাত্র ২০০ টাকায় সম্পূর্ণ অল-ইন-ওয়ান সমাধান:
+
+✅ মোবাইল-রেডি প্রফেশনাল ই-কমার্স ওয়েবসাইট
+✅ স্বয়ংক্রিয় অর্ডার ম্যানেজমেন্ট (ইনবক্সের ঝামেলা ছাড়াই কাস্টমার অর্ডার করবে)
+✅ লাইভ স্টক ও ইনভেন্টরি ম্যানেজমেন্ট
+✅ সরাসরি ক্যাশ অন ডেলিভারি (COD) সুবিধা
+
+👉 মূল প্ল্যাটফর্ম দেখুন:
+https://ponnostack.shop
+
+👉 সরাসরি লাইভ ডেমো টেস্ট করুন:
+https://demo.ponnostack.shop
+
+আপনার পেজের জন্য রেডি করতে চাইলে কমেন্টে জানান অথবা সরাসরি ইনবক্স করুন!</pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB: GET FB PROFILE (STAGING REVIEW + MANUAL PASTE + PENDING QUEUE) -->
+  <section id="tab-get_fb" class="tab-pane space-y-6">
+    <div>
+      <h1 class="text-xl font-extrabold text-slate-900">Get FB Profile — Review & Outreach Queue</h1>
+      <p class="text-xs text-slate-500">Review AI Staged BD Facebook Pages (No Website), import into Pending queue, or paste links manually.</p>
+    </div>
+
+    <!-- AI STAGED LEADS REVIEW CARD -->
+    <div class="bg-white p-6 rounded-2xl border border-amber-200 shadow-xs space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2">
+          <h2 class="text-base font-extrabold text-slate-900">AI Staged Leads (Ready to Review & Import)</h2>
+          <span id="staged-count-badge" class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-amber-100 text-amber-800">0</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="importStaged('import_selected', this)" class="px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold">Import Selected to Queue</button>
+          <button onclick="importStaged('import_all', this)" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">Import All Staged</button>
+          <button onclick="importStaged('reject_selected', this)" class="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold">Reject Selected</button>
+          <button onclick="importStaged('clear_staged', this)" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">Clear All</button>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs">
+          <thead class="bg-slate-50 text-slate-500 uppercase text-[10px]">
+            <tr>
+              <th class="p-3 w-8"><input type="checkbox" onclick="toggleAllStaged(this)"></th>
+              <th class="p-3">Page Name & FB Link</th>
+              <th class="p-3">Keyword</th>
+              <th class="p-3">Source</th>
+              <th class="p-3">AI Reason (No Website)</th>
+            </tr>
+          </thead>
+          <tbody id="staged-tbody" class="divide-y divide-slate-100">
+            <tr><td colspan="5" class="p-6 text-center text-slate-400">Loading staged leads...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- MANUAL PASTE & PENDING QUEUE -->
+    <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-extrabold text-slate-900">Manual Paste Facebook Page Links</h2>
+        <button onclick="saveManualLinks(this)" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold">✓ Save to Pending Queue</button>
+      </div>
+      <textarea id="manual-links-input" rows="3" placeholder="Paste one Facebook Page URL per line: https://www.facebook.com/page1" class="w-full p-3 rounded-xl border border-slate-200 text-xs outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+
+      <div class="flex items-center justify-between pt-2">
+        <h3 class="text-sm font-bold text-slate-800">Pending Outreach Queue (<span id="pending-tbl-count">0</span>)</h3>
+        <button onclick="deleteAllPending(this)" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold">Delete All Pending</button>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs">
+          <thead class="bg-slate-50 text-slate-500 uppercase text-[10px]">
+            <tr><th class="p-3">#</th><th class="p-3">Page Name & URL</th><th class="p-3">Messenger</th><th class="p-3">Status</th><th class="p-3">Action</th></tr>
+          </thead>
+          <tbody id="pending-tbody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB: QUICKLYTOOL -->
+  <section id="tab-quickly" class="tab-pane space-y-5">
+    <div>
+      <h1 class="text-xl font-extrabold text-slate-900">QuicklyTool — 1-Click Messenger Outreach</h1>
+      <p class="text-xs text-slate-500">Launch Messenger (`m.me/...`), copy Bengali pitch automatically, and log every outreach.</p>
+    </div>
+
+    <div class="grid grid-cols-2 gap-4">
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 text-center"><div id="qt-today" class="text-2xl font-extrabold text-blue-600">0</div><div class="text-xs text-slate-500">Sent Today</div></div>
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 text-center"><div id="qt-pending" class="text-2xl font-extrabold text-emerald-700">0</div><div class="text-xs text-slate-500">Pending Remaining</div></div>
+    </div>
+
+    <div class="bg-white p-8 rounded-2xl border border-emerald-200 shadow-xs text-center space-y-4">
+      <div class="text-xs text-slate-500">Current Target Page:</div>
+      <div id="qt-target" class="text-base font-extrabold text-emerald-800 break-all">No pending leads</div>
+      <div>
+        <select id="qt-tpl" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium">
+          <option value="dm_with_link">মেসেঞ্জার ডিএম (ভার্সন ২ — লিংকসহ)</option>
+          <option value="dm_no_link">মেসেঞ্জার ডিএম (ভার্সন ১ — লিংক ছাড়া)</option>
+        </select>
+      </div>
+      <button id="qt-launch-btn" onclick="openAndCopyNext()" class="px-6 py-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold shadow-sm">
+        🚀 Open Messenger & Copy Message
+      </button>
+      <div class="flex justify-center gap-2">
+        <button onclick="markCurrentLead('Skipped')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold">⏭️ Skip</button>
+        <button onclick="markCurrentLead('Sent')" class="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold">✓ Mark Sent</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB: ANALYTICS -->
+  <section id="tab-analytics" class="tab-pane space-y-5">
+    <h1 class="text-xl font-extrabold text-slate-900">Lead & Outreach Analytics</h1>
+    <div id="analytics-kpis" class="grid grid-cols-2 md:grid-cols-6 gap-3"></div>
+    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+      <h2 class="text-sm font-extrabold text-slate-900 mb-3">Recent Outreach Logs</h2>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs">
+          <thead class="bg-slate-50 text-slate-500 uppercase text-[10px]">
+            <tr><th class="p-2.5">Date</th><th class="p-2.5">Time</th><th class="p-2.5">Page</th><th class="p-2.5">Template</th></tr>
+          </thead>
+          <tbody id="logs-tbody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+const API = <?= json_encode($apiBase) ?>;
+let allPending = [];
+let stagedRows = [];
+
+function toast(msg, type = 'ok') {
+  const box = document.getElementById('toast-box');
+  const el = document.createElement('div');
+  el.className = `px-4 py-2.5 rounded-xl text-xs font-bold shadow-md border ${type === 'err' ? 'bg-rose-50 text-rose-800 border-rose-200' : 'bg-emerald-50 text-emerald-900 border-emerald-200'}`;
+  el.textContent = msg;
+  box.appendChild(el);
+  setTimeout(() => el.remove(), 3500);
+}
+
+function switchTab(name) {
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('tab-' + name)?.classList.add('active');
+  document.getElementById('nav-' + name)?.classList.add('active');
+}
+
+function copyTpl(id) {
+  const txt = document.getElementById(id)?.textContent || '';
+  navigator.clipboard.writeText(txt).then(() => toast('Template copied!'));
+}
+
+async function shuffleKeywords(btn) {
+  btn.disabled = true;
+  try {
+    const r = await fetch(`${API}/leads/keywords/shuffle`);
+    const j = await r.json();
+    const kws = (j.data?.keywords || []).map(x => x.keyword);
+    for (let i = 0; i < 5; i++) {
+      if (kws[i]) document.getElementById(`kw-${i+1}`).value = kws[i];
+    }
+    toast('Loaded 5 keywords from database');
+  } finally { btn.disabled = false; }
+}
+
+async function startHunt(btn) {
+  const keywords = [1,2,3,4,5].map(i => document.getElementById(`kw-${i}`).value.trim()).filter(Boolean);
+  if (!keywords.length) return toast('Enter at least 1 keyword', 'err');
+  const sources = [];
+  if (document.getElementById('src-meta').checked) sources.push('meta_ads');
+  if (document.getElementById('src-fb').checked) sources.push('fb_search');
+  if (document.getElementById('src-maps').checked) sources.push('google_maps');
+  const limit = parseInt(document.getElementById('hunt-limit').value || '50', 10);
+
+  btn.disabled = true;
+  try {
+    const r = await fetch(`${API}/leads/hunt-request`, {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ keywords, sources, limit })
+    });
+    const j = await r.json();
+    if (!j.success) return toast(j.message || 'Failed to queue hunt', 'err');
+    toast('Hunt queued for AI Agent!');
+    pollHuntStatus();
+  } finally { btn.disabled = false; }
+}
+
+async function stopHunt(btn) {
+  btn.disabled = true;
+  try {
+    await fetch(`${API}/leads/hunt-request`, {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ action: 'stop' })
+    });
+    toast('Stop signal sent');
+    pollHuntStatus();
+  } finally { btn.disabled = false; }
+}
+
+async function pollHuntStatus() {
+  try {
+    const r = await fetch(`${API}/leads/hunt-status`);
+    const j = await r.json();
+    const job = j.data?.job;
+    if (!job) return;
+    document.getElementById('hunt-state-pill').textContent = job.status;
+    document.getElementById('hunt-step-text').textContent = `${job.current_keyword || ''} · ${job.current_source || ''} — ${job.current_step || ''}`;
+    document.getElementById('hunt-found').textContent = job.found_count;
+    document.getElementById('hunt-target').textContent = job.target_limit;
+    document.getElementById('hunt-skip-web').textContent = job.skipped_has_website;
+    document.getElementById('hunt-skip-inv').textContent = job.skipped_invalid;
+    const pct = Math.min(100, Math.round((job.found_count / Math.max(1, job.target_limit)) * 100));
+    document.getElementById('hunt-progress-bar').style.width = pct + '%';
+
+    const tl = document.getElementById('hunt-timeline');
+    if (job.timeline && job.timeline.length) {
+      tl.innerHTML = job.timeline.map(t => `<div class="flex items-center gap-2 bg-white px-3 py-1.5 rounded-lg border border-slate-100"><span class="font-mono text-[10px] text-slate-400">${t.time_bdt || ''}</span><span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-bold text-[10px]">${t.step || ''}</span><span class="truncate">${t.detail || ''}</span></div>`).join('');
+    }
+  } catch (e) {}
+}
+
+async function loadData() {
+  try {
+    const [stRes, ldRes, vpsRes] = await Promise.all([
+      fetch(`${API}/leads/staged`).then(r => r.json()),
+      fetch(`${API}/leads`).then(r => r.json()),
+      fetch(`${API}/vps/status`).then(r => r.json()),
+    ]);
+    stagedRows = stRes.data?.staged || [];
+    const kpi = ldRes.data?.kpi || {};
+    allPending = (ldRes.data?.leads || []).filter(l => l.status === 'Pending');
+    const logs = ldRes.data?.outreach_logs || [];
+
+    document.getElementById('badge-staged').textContent = stagedRows.length;
+    document.getElementById('staged-count-badge').textContent = stagedRows.length;
+    document.getElementById('badge-pending').textContent = allPending.length;
+    document.getElementById('pending-tbl-count').textContent = allPending.length;
+
+    document.getElementById('ov-staged').textContent = kpi.staged || 0;
+    document.getElementById('ov-pending').textContent = kpi.pending || 0;
+    document.getElementById('ov-today').textContent = kpi.today_sent || 0;
+    document.getElementById('ov-replied').textContent = (kpi.replied || 0) + (kpi.interested || 0);
+    const vps = vpsRes.data || {};
+    document.getElementById('ov-agent').textContent = vps.is_online ? `ONLINE (v${vps.agent_version || '1.1.0'})` : 'OFFLINE';
+
+    // VPS Card
+    const ai = vps.agent?.ai_status || {};
+    document.getElementById('vps-card').innerHTML = `
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-100"><div class="text-slate-400">PonnoStack Agent</div><div class="font-extrabold text-sm mt-1">${vps.agent_status || 'OFFLINE'} · v${vps.agent_version || '-'}</div></div>
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-100"><div class="text-slate-400">Gemini AI Brain</div><div class="font-extrabold text-sm mt-1">${ai.gemini_connected ? 'CONNECTED' : 'DISCONNECTED'} (${ai.ai_model || 'gemini-3.5-flash-lite'})</div></div>
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-100"><div class="text-slate-400">Core-VPS Status</div><div class="font-extrabold text-sm mt-1">${vps.vps_status || 'OFFLINE'} (${vps.vps_mode || '-'})</div></div>
+      </div>`;
+
+    // Staged table
+    const stBody = document.getElementById('staged-tbody');
+    stBody.innerHTML = stagedRows.length ? stagedRows.map(s => `
+      <tr class="hover:bg-slate-50">
+        <td class="p-3"><input type="checkbox" class="staged-chk" value="${s.id}"></td>
+        <td class="p-3"><div class="font-bold text-slate-900">${s.page_name}</div><a href="${s.clean_url}" target="_blank" class="text-emerald-700 hover:underline">${s.clean_url}</a></td>
+        <td class="p-3"><span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-semibold">${s.keyword_matched || ''}</span></td>
+        <td class="p-3"><span class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 font-bold">${s.source}</span></td>
+        <td class="p-3 text-slate-600">${s.ai_reason || ''}</td>
+      </tr>`).join('') : `<tr><td colspan="5" class="p-6 text-center text-slate-400">No staged leads waiting for review. Run an AI Hunt in Playbook!</td></tr>`;
+
+    // Pending table
+    const pBody = document.getElementById('pending-tbody');
+    pBody.innerHTML = allPending.length ? allPending.map((l, idx) => `
+      <tr class="hover:bg-slate-50">
+        <td class="p-3 text-slate-400 font-bold">${idx + 1}</td>
+        <td class="p-3"><div class="font-bold">${l.page_name}</div><a href="${l.clean_url}" target="_blank" class="text-emerald-700 hover:underline">${l.clean_url}</a></td>
+        <td class="p-3"><a href="${l.messenger_url}" target="_blank" class="text-blue-600 hover:underline">${l.messenger_url}</a></td>
+        <td class="p-3"><span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 font-bold">${l.status}</span></td>
+        <td class="p-3"><button onclick="deleteLead(${l.id})" class="text-rose-600 hover:underline font-bold">Delete</button></td>
+      </tr>`).join('') : `<tr><td colspan="5" class="p-6 text-center text-slate-400">Pending queue is empty.</td></tr>`;
+
+    // QuicklyTool
+    document.getElementById('qt-today').textContent = kpi.today_sent || 0;
+    document.getElementById('qt-pending').textContent = allPending.length;
+    document.getElementById('qt-target').textContent = allPending.length ? `${allPending[0].page_name} — ${allPending[0].clean_url}` : 'No pending leads';
+    document.getElementById('qt-launch-btn').disabled = allPending.length === 0;
+
+    // Analytics
+    document.getElementById('analytics-kpis').innerHTML = [
+      ['Pending', kpi.pending || 0], ['Sent Total', kpi.sent || 0], ['Today Sent', kpi.today_sent || 0],
+      ['Month Sent', kpi.month_sent || 0], ['Replied', kpi.replied || 0], ['Interested', kpi.interested || 0]
+    ].map(([lbl, val]) => `<div class="bg-white p-4 rounded-2xl border border-slate-200"><div class="text-[11px] text-slate-500">${lbl}</div><div class="text-xl font-extrabold text-slate-900 mt-1">${val}</div></div>`).join('');
+
+    document.getElementById('logs-tbody').innerHTML = logs.length ? logs.map(lg => `
+      <tr><td class="p-2.5">${lg.sent_date}</td><td class="p-2.5">${lg.sent_time}</td><td class="p-2.5 font-semibold">${lg.page_name || lg.page_url}</td><td class="p-2.5">${lg.template_used}</td></tr>`).join('') : `<tr><td colspan="4" class="p-4 text-center text-slate-400">No outreach logs yet.</td></tr>`;
+  } catch (e) {}
+}
+
+function toggleAllStaged(master) {
+  document.querySelectorAll('.staged-chk').forEach(c => c.checked = master.checked);
+}
+
+async function importStaged(action, btn) {
+  const ids = Array.from(document.querySelectorAll('.staged-chk:checked')).map(c => parseInt(c.value, 10));
+  if ((action === 'import_selected' || action === 'reject_selected') && !ids.length) {
+    return toast('Select at least 1 lead first', 'err');
+  }
+  btn.disabled = true;
+  try {
+    const r = await fetch(`${API}/leads/import`, {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ action, ids })
+    });
+    const j = await r.json();
+    toast(j.message || 'Done');
+    loadData();
+  } finally { btn.disabled = false; }
+}
+
+async function saveManualLinks(btn) {
+  const raw = document.getElementById('manual-links-input').value.trim();
+  if (!raw) return toast('Paste Facebook URLs first', 'err');
+  btn.disabled = true;
+  try {
+    const r = await fetch(`${API}/leads/add`, {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ urls: raw })
+    });
+    const j = await r.json();
+    toast(j.message || 'Saved');
+    document.getElementById('manual-links-input').value = '';
+    loadData();
+  } finally { btn.disabled = false; }
+}
+
+async function deleteLead(id) {
+  await fetch(`${API}/leads/delete`, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ id }) });
+  loadData();
+}
+
+async function deleteAllPending(btn) {
+  btn.disabled = true;
+  try {
+    await fetch(`${API}/leads/delete`, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ action: 'delete_all_pending' }) });
+    toast('Cleared Pending queue');
+    loadData();
+  } finally { btn.disabled = false; }
+}
+
+async function openAndCopyNext() {
+  if (!allPending.length) return;
+  const lead = allPending[0];
+  const tplKey = document.getElementById('qt-tpl').value;
+  const tplId = tplKey === 'dm_no_link' ? 'tpl-dm1' : 'tpl-dm2';
+  const msg = document.getElementById(tplId)?.textContent || '';
+  await navigator.clipboard.writeText(msg).catch(() => {});
+  window.open(lead.messenger_url, '_blank');
+  await markCurrentLead('Sent', tplKey);
+}
+
+async function markCurrentLead(status, tpl = 'dm_with_link') {
+  if (!allPending.length) return;
+  const lead = allPending[0];
+  await fetch(`${API}/leads/status`, {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ id: lead.id, status, template_used: tpl })
+  });
+  toast(`${lead.page_name} marked ${status}`);
+  loadData();
+}
+
+lucide.createIcons();
+loadData();
+pollHuntStatus();
+setInterval(pollHuntStatus, 4000);
+setInterval(loadData, 10000);
+</script>
+</body>
+</html>

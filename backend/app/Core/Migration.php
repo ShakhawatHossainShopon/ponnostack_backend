@@ -340,6 +340,112 @@ class Migration
         $db->exec($sqlVpsCore);
         $logs[] = "Table 'vps_core_snapshots' verified / created successfully.";
 
+        // 14. Create 'leads' table (Outreach Queue)
+        $db->exec("CREATE TABLE IF NOT EXISTS `leads` (
+            `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            `page_name` VARCHAR(255) NOT NULL,
+            `clean_url` VARCHAR(500) NOT NULL UNIQUE,
+            `messenger_url` VARCHAR(500) NOT NULL,
+            `niche` VARCHAR(100) DEFAULT 'General',
+            `status` ENUM('Pending','Sent','Replied','Interested','Skipped','Closed') DEFAULT 'Pending',
+            `notes` TEXT DEFAULT NULL,
+            `sent_at` DATETIME DEFAULT NULL,
+            `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            INDEX `idx_leads_status` (`status`),
+            INDEX `idx_leads_created` (`created_at`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;");
+        $logs[] = "Table 'leads' verified / created successfully.";
+
+        // 15. Create 'outreach_logs' table
+        $db->exec("CREATE TABLE IF NOT EXISTS `outreach_logs` (
+            `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            `page_url` VARCHAR(500) NOT NULL,
+            `page_name` VARCHAR(255) DEFAULT NULL,
+            `template_used` VARCHAR(100) DEFAULT 'dm_with_link',
+            `sent_date` DATE NOT NULL,
+            `sent_time` TIME NOT NULL,
+            `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            INDEX `idx_ol_sent_date` (`sent_date`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;");
+        $logs[] = "Table 'outreach_logs' verified / created successfully.";
+
+        // 16. Create 'keywords' table + seed defaults
+        $db->exec("CREATE TABLE IF NOT EXISTS `keywords` (
+            `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            `method_type` ENUM('meta_ads','fb_search','google_maps') NOT NULL DEFAULT 'meta_ads',
+            `keyword` VARCHAR(255) NOT NULL,
+            `is_active` TINYINT(1) DEFAULT 1,
+            `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE KEY `unique_kw` (`method_type`, `keyword`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;");
+        $kwCount = (int)$db->query("SELECT COUNT(*) FROM `keywords`")->fetchColumn();
+        if ($kwCount === 0) {
+            $db->exec("INSERT IGNORE INTO `keywords` (`method_type`, `keyword`) VALUES
+                ('meta_ads', 'ক্যাশ অন ডেলিভারি'),
+                ('meta_ads', 'অর্ডার করতে ইনবক্সে মেসেজ দিন'),
+                ('meta_ads', 'সারা বাংলাদেশে হোম ডেলিভারি'),
+                ('meta_ads', 'পাঞ্জাবি কালেকশন'),
+                ('meta_ads', 'থ্রি পিস কালেকশন'),
+                ('meta_ads', 'লেডিস হ্যান্ডব্যাগ'),
+                ('meta_ads', 'জেন্টস লেদার জুতো'),
+                ('meta_ads', 'অর্গানিক ফুড বিডি'),
+                ('meta_ads', 'স্কিনকেয়ার প্রোডাক্টস'),
+                ('meta_ads', 'স্মার্ট গ্যাজেট বিডি'),
+                ('meta_ads', 'প্রিমিয়াম ওয়াচ কালেকশন'),
+                ('meta_ads', 'সিল্ক শাড়ী অনলাইন শপ'),
+                ('fb_search', 'অনলাইন শপ ঢাকা'),
+                ('fb_search', 'লেডিস বুটিক বিডি'),
+                ('fb_search', 'গ্যাজেট শপ বাংলাদেশ'),
+                ('fb_search', 'স্কিনকেয়ার প্রোডাক্ট বিডি'),
+                ('fb_search', 'পাঞ্জাবি অনলাইন শপ'),
+                ('fb_search', 'হ্যান্ডিক্রাফট বিডি'),
+                ('fb_search', 'জুতো কালেকশন বিডি'),
+                ('fb_search', 'ব্যাগস অ্যান্ড এক্সেসরিজ বিডি')
+            ");
+        }
+        $logs[] = "Table 'keywords' verified / created successfully.";
+
+        // 17. Create 'ai_lead_staging' table
+        $db->exec("CREATE TABLE IF NOT EXISTS `ai_lead_staging` (
+            `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            `batch_id` VARCHAR(100) NOT NULL,
+            `page_name` VARCHAR(255) NOT NULL,
+            `clean_url` VARCHAR(500) NOT NULL UNIQUE,
+            `messenger_url` VARCHAR(500) NOT NULL,
+            `keyword_matched` VARCHAR(255) DEFAULT NULL,
+            `source` ENUM('meta_ads','fb_search','google_maps') NOT NULL DEFAULT 'fb_search',
+            `niche` VARCHAR(120) DEFAULT 'General',
+            `ai_reason` TEXT DEFAULT NULL,
+            `status` ENUM('Staged','Imported','Rejected') NOT NULL DEFAULT 'Staged',
+            `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            INDEX `idx_staging_status` (`status`),
+            INDEX `idx_staging_batch` (`batch_id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;");
+        $logs[] = "Table 'ai_lead_staging' verified / created successfully.";
+
+        // 18. Create 'lead_hunt_jobs' table
+        $db->exec("CREATE TABLE IF NOT EXISTS `lead_hunt_jobs` (
+            `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            `batch_id` VARCHAR(100) NOT NULL UNIQUE,
+            `keywords_json` TEXT NOT NULL,
+            `sources_json` TEXT NOT NULL,
+            `target_limit` INT NOT NULL DEFAULT 50,
+            `status` ENUM('PENDING','RUNNING','COMPLETED','STOPPED','ERROR') NOT NULL DEFAULT 'PENDING',
+            `found_count` INT NOT NULL DEFAULT 0,
+            `staged_count` INT NOT NULL DEFAULT 0,
+            `skipped_has_website` INT NOT NULL DEFAULT 0,
+            `skipped_invalid` INT NOT NULL DEFAULT 0,
+            `current_keyword` VARCHAR(255) DEFAULT NULL,
+            `current_source` VARCHAR(64) DEFAULT NULL,
+            `current_step` VARCHAR(500) DEFAULT NULL,
+            `timeline_json` LONGTEXT DEFAULT NULL,
+            `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            INDEX `idx_lhj_status` (`status`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;");
+        $logs[] = "Table 'lead_hunt_jobs' verified / created successfully.";
+
         return $logs;
     }
 }

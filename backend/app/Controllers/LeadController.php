@@ -1,0 +1,450 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Controllers;
+
+use App\Core\Controller;
+use App\Core\Database;
+use App\Core\Env;
+
+class LeadController extends Controller
+{
+    private function getJsonBody(): array
+    {
+        $raw = file_get_contents('php://input');
+        $decoded = json_decode((string)$raw, true);
+        return is_array($decoded) ? $decoded : [];
+    }
+
+    private function checkVpsKey(array $body = []): bool
+    {
+        $expected = trim((string)(Env::get('VPS_API_KEY', '') ?: Env::get('PONNOSTACK_VPS_KEY', '')));
+        if ($expected === '') {
+            return true;
+        }
+        $provided = trim((string)($_SERVER['HTTP_X_VPS_KEY'] ?? ''));
+        if ($provided === '' && isset($body['vps_key'])) {
+            $provided = trim((string)$body['vps_key']);
+        }
+        return hash_equals($expected, $provided);
+    }
+
+    private function normalizeFbUrl(string $raw): array
+    {
+        $raw = trim($raw);
+        if ($raw === '' || (!str_contains(strtolower($raw), 'facebook.com/') && !str_contains(strtolower($raw), 'fb.com/'))) {
+            return ['', ''];
+        }
+        $parts = parse_url($raw);
+        $path = trim((string)($parts['path'] ?? ''), '/');
+        $segs = array_values(array_filter(explode('/', $path), fn($s) => $s !== ''));
+        if (empty($segs)) {
+            return ['', ''];
+        }
+        $first = strtolower($segs[0]);
+        if (in_array($first, ['groups', 'events', 'marketplace', 'watch', 'reel', 'share', 'login', 'help', 'policies', 'ads'], true)) {
+            return ['', ''];
+        }
+        if ($first === 'profile.php') {
+            parse_str((string)($parts['query'] ?? ''), $qs);
+            $pid = trim((string)($qs['id'] ?? ''));
+            if ($pid === '') {
+                return ['', ''];
+            }
+            return ["https://www.facebook.com/profile.php?id={$pid}", "https://m.me/{$pid}"];
+        }
+        $slug = $segs[0];
+        return ["https://www.facebook.com/{$slug}", "https://m.me/{$slug}"];
+    }
+
+    public function huntRequest(): void
+    {
+        $body = $this->getJsonBody();
+        $db = Database::getConnection();
+
+        if (($body['action'] ?? '') === 'stop') {
+            $db->exec("UPDATE `lead_hunt_jobs` SET `status` = 'STOPPED', `current_step` = 'Stop requested by user' WHERE `status` IN ('PENDING', 'RUNNING')");
+            $this->success(['stopped' => true], 'Stop signal queued');
+            return;
+        }
+
+        $keywords = array_values(array_filter(array_map('trim', (array)($body['keywords'] ?? []))));
+        $keywords = array_slice($keywords, 0, 5);
+        if (empty($keywords)) {
+            $this->error('Please provide at least 1 keyword', 422);
+            return;
+        }
+
+        $allowedSources = ['meta_ads', 'fb_search', 'google_maps'];
+        $sources = array_values(array_intersect($allowedSources, (array)($body['sources'] ?? $allowedSources)));
+        if (empty($sources)) {
+            $sources = $allowedSources;
+        }
+        $limit = max(1, min(100, (int)($body['limit'] ?? 50)));
+        $batchId = 'batch_' . date('Ymd_His') . '_' . substr(bin2hex(random_bytes(3)), 0, 6);
+
+        // Cancel any stale PENDING jobs
+        $db->exec("UPDATE `lead_hunt_jobs` SET `status` = 'STOPPED' WHERE `status` = 'PENDING'");
+
+        $stmt = $db->prepare("
+            INSERT INTO `lead_hunt_jobs`
+                (`batch_id`, `keywords_json`, `sources_json`, `target_limit`, `status`, `current_keyword`, `current_source`, `current_step`, `timeline_json`)
+            VALUES
+                (:bid, :kws, :srcs, :lim, 'PENDING', :ckw, :csrc, 'Queued for AI Agent pickup...', :tl)
+        ");
+        $initTimeline = [[
+            'time_bdt' => date('H:i:s'),
+            'step' => 'QUEUED',
+            'keyword' => $keywords[0],
+            'source' => $sources[0],
+            'detail' => 'Hunt queued from Playbook (' . count($keywords) . ' keywords, target=' . $limit . ')',
+        ]];
+        $stmt->execute([
+            ':bid'  => $batchId,
+            ':kws'  => json_encode($keywords, JSON_UNESCAPED_UNICODE),
+            ':srcs' => json_encode($sources),
+            ':lim'  => $limit,
+            ':ckw'  => $keywords[0],
+            ':csrc' => $sources[0],
+            ':tl'   => json_encode($initTimeline, JSON_UNESCAPED_UNICODE),
+        ]);
+
+        $this->success([
+            'batch_id' => $batchId,
+            'keywords' => $keywords,
+            'sources'  => $sources,
+            'limit'    => $limit,
+            'status'   => 'PENDING',
+        ], 'Hunt request queued');
+    }
+
+    public function huntStatus(): void
+    {
+        $db = Database::getConnection();
+        $row = $db->query("SELECT * FROM `lead_hunt_jobs` ORDER BY `id` DESC LIMIT 1")->fetch();
+        $job = null;
+        if ($row) {
+            $job = [
+                'batch_id'            => $row['batch_id'],
+                'keywords'            => json_decode((string)$row['keywords_json'], true) ?: [],
+                'sources'             => json_decode((string)$row['sources_json'], true) ?: [],
+                'target_limit'        => (int)$row['target_limit'],
+                'status'              => $row['status'],
+                'found_count'         => (int)$row['found_count'],
+                'staged_count'        => (int)$row['staged_count'],
+                'skipped_has_website' => (int)$row['skipped_has_website'],
+                'skipped_invalid'     => (int)$row['skipped_invalid'],
+                'current_keyword'     => $row['current_keyword'],
+                'current_source'      => $row['current_source'],
+                'current_step'        => $row['current_step'],
+                'timeline'            => json_decode((string)$row['timeline_json'], true) ?: [],
+                'updated_at'          => $row['updated_at'],
+            ];
+        }
+        $stagedCount = (int)$db->query("SELECT COUNT(*) FROM `ai_lead_staging` WHERE `status` = 'Staged'")->fetchColumn();
+        $this->success(['job' => $job, 'staged_count' => $stagedCount], 'Hunt status');
+    }
+
+    public function huntProgress(): void
+    {
+        $body = $this->getJsonBody();
+        if (!$this->checkVpsKey($body)) {
+            $this->error('Unauthorized VPS Key', 401);
+            return;
+        }
+        $batchId = trim((string)($body['batch_id'] ?? ''));
+        if ($batchId === '') {
+            $this->error('batch_id required', 422);
+            return;
+        }
+
+        $stateMap = [
+            'HUNTING'   => 'RUNNING',
+            'VERIFYING' => 'RUNNING',
+            'STAGING'   => 'RUNNING',
+            'RUNNING'   => 'RUNNING',
+            'COMPLETED' => 'COMPLETED',
+            'STOPPED'   => 'STOPPED',
+            'ERROR'     => 'ERROR',
+        ];
+        $rawState = strtoupper((string)($body['state'] ?? $body['status'] ?? 'RUNNING'));
+        $dbStatus = $stateMap[$rawState] ?? 'RUNNING';
+
+        $db = Database::getConnection();
+        $stmt = $db->prepare("
+            UPDATE `lead_hunt_jobs`
+            SET `status` = :st,
+                `found_count` = :fc,
+                `staged_count` = :sc,
+                `skipped_has_website` = :sw,
+                `skipped_invalid` = :si,
+                `current_keyword` = :ckw,
+                `current_source` = :csrc,
+                `current_step` = :cstep,
+                `timeline_json` = :tl
+            WHERE `batch_id` = :bid
+        ");
+        $stmt->execute([
+            ':st'    => $dbStatus,
+            ':fc'    => (int)($body['found_count'] ?? 0),
+            ':sc'    => (int)($body['staged_count'] ?? 0),
+            ':sw'    => (int)($body['skipped_has_website'] ?? 0),
+            ':si'    => (int)($body['skipped_invalid'] ?? 0),
+            ':ckw'   => (string)($body['current_keyword'] ?? ''),
+            ':csrc'  => (string)($body['current_source'] ?? ''),
+            ':cstep' => (string)($body['current_step'] ?? ''),
+            ':tl'    => json_encode($body['timeline'] ?? [], JSON_UNESCAPED_UNICODE),
+            ':bid'   => $batchId,
+        ]);
+        $this->success(['updated' => true], 'Progress synced');
+    }
+
+    public function stage(): void
+    {
+        $body = $this->getJsonBody();
+        if (!$this->checkVpsKey($body)) {
+            $this->error('Unauthorized VPS Key', 401);
+            return;
+        }
+        $batchId = trim((string)($body['batch_id'] ?? 'manual'));
+        $leads = $body['leads'] ?? [];
+        if (!is_array($leads)) {
+            $this->error('Invalid leads array', 422);
+            return;
+        }
+
+        $db = Database::getConnection();
+        $checkLead = $db->prepare("SELECT `id` FROM `leads` WHERE `clean_url` = ? LIMIT 1");
+        $checkStaged = $db->prepare("SELECT `id` FROM `ai_lead_staging` WHERE `clean_url` = ? LIMIT 1");
+        $insert = $db->prepare("
+            INSERT INTO `ai_lead_staging`
+                (`batch_id`, `page_name`, `clean_url`, `messenger_url`, `keyword_matched`, `source`, `niche`, `ai_reason`, `status`)
+            VALUES
+                (:bid, :pname, :curl, :murl, :kw, :src, :niche, :reason, 'Staged')
+        ");
+
+        $inserted = 0;
+        $skipped = 0;
+        foreach ($leads as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            [$cleanUrl, $msgUrl] = $this->normalizeFbUrl((string)($item['clean_url'] ?? ''));
+            if ($cleanUrl === '') {
+                $skipped++;
+                continue;
+            }
+            $checkLead->execute([$cleanUrl]);
+            if ($checkLead->fetch()) {
+                $skipped++;
+                continue;
+            }
+            $checkStaged->execute([$cleanUrl]);
+            if ($checkStaged->fetch()) {
+                $skipped++;
+                continue;
+            }
+            $src = in_array($item['source'] ?? '', ['meta_ads', 'fb_search', 'google_maps'], true)
+                ? (string)$item['source']
+                : 'fb_search';
+            $insert->execute([
+                ':bid'    => $batchId,
+                ':pname'  => mb_substr(trim((string)($item['page_name'] ?? 'BD Seller')), 0, 250),
+                ':curl'   => $cleanUrl,
+                ':murl'   => $msgUrl,
+                ':kw'     => mb_substr(trim((string)($item['keyword_matched'] ?? '')), 0, 250),
+                ':src'    => $src,
+                ':niche'  => mb_substr(trim((string)($item['niche'] ?? 'General')), 0, 115),
+                ':reason' => trim((string)($item['ai_reason'] ?? 'Verified BD Facebook seller without website.')),
+            ]);
+            $inserted++;
+        }
+
+        $this->success(['inserted' => $inserted, 'skipped' => $skipped], "Staged {$inserted} leads");
+    }
+
+    public function stagedList(): void
+    {
+        $db = Database::getConnection();
+        $rows = $db->query("SELECT * FROM `ai_lead_staging` WHERE `status` = 'Staged' ORDER BY `id` DESC")->fetchAll();
+        $pendingCount = (int)$db->query("SELECT COUNT(*) FROM `leads` WHERE `status` = 'Pending'")->fetchColumn();
+        $this->success([
+            'staged'        => $rows,
+            'staged_count'  => count($rows),
+            'pending_count' => $pendingCount,
+        ], 'Staged leads');
+    }
+
+    public function importStaged(): void
+    {
+        $body = $this->getJsonBody();
+        $action = trim((string)($body['action'] ?? 'import_selected'));
+        $ids = array_values(array_filter(array_map('intval', (array)($body['ids'] ?? []))));
+        $db = Database::getConnection();
+
+        if ($action === 'clear_staged') {
+            $db->exec("UPDATE `ai_lead_staging` SET `status` = 'Rejected' WHERE `status` = 'Staged'");
+            $this->success(['imported' => 0, 'rejected' => 'all'], 'Cleared staged leads');
+            return;
+        }
+        if ($action === 'reject_selected' && !empty($ids)) {
+            $in = implode(',', $ids);
+            $db->exec("UPDATE `ai_lead_staging` SET `status` = 'Rejected' WHERE `id` IN ({$in})");
+            $this->success(['rejected' => count($ids)], 'Rejected selected leads');
+            return;
+        }
+
+        if ($action === 'import_all') {
+            $rows = $db->query("SELECT * FROM `ai_lead_staging` WHERE `status` = 'Staged' ORDER BY `id` ASC")->fetchAll();
+        } else {
+            if (empty($ids)) {
+                $this->error('No leads selected', 422);
+                return;
+            }
+            $in = implode(',', $ids);
+            $rows = $db->query("SELECT * FROM `ai_lead_staging` WHERE `id` IN ({$in}) AND `status` = 'Staged'")->fetchAll();
+        }
+
+        $ins = $db->prepare("
+            INSERT IGNORE INTO `leads` (`page_name`, `clean_url`, `messenger_url`, `niche`, `status`, `notes`)
+            VALUES (:pname, :curl, :murl, :niche, 'Pending', :notes)
+        ");
+        $markImp = $db->prepare("UPDATE `ai_lead_staging` SET `status` = 'Imported' WHERE `id` = ?");
+
+        $imported = 0;
+        $skipped = 0;
+        foreach ($rows as $r) {
+            $ins->execute([
+                ':pname' => $r['page_name'],
+                ':curl'  => $r['clean_url'],
+                ':murl'  => $r['messenger_url'],
+                ':niche' => $r['niche'] ?: 'General',
+                ':notes' => '[' . $r['source'] . ' | ' . $r['keyword_matched'] . '] ' . ($r['ai_reason'] ?? ''),
+            ]);
+            if ($ins->rowCount() > 0) {
+                $imported++;
+            } else {
+                $skipped++;
+            }
+            $markImp->execute([(int)$r['id']]);
+        }
+
+        $this->success(['imported' => $imported, 'skipped' => $skipped], "Imported {$imported} leads to Pending queue");
+    }
+
+    public function shuffleKeywords(): void
+    {
+        $db = Database::getConnection();
+        $rows = $db->query("SELECT `keyword`, `method_type` FROM `keywords` WHERE `is_active` = 1 ORDER BY RAND() LIMIT 5")->fetchAll();
+        $this->success(['keywords' => $rows], 'Shuffled keywords');
+    }
+
+    public function listLeads(): void
+    {
+        $status = trim((string)($_GET['status'] ?? ''));
+        $db = Database::getConnection();
+        if ($status !== '' && in_array($status, ['Pending', 'Sent', 'Replied', 'Interested', 'Skipped', 'Closed'], true)) {
+            $stmt = $db->prepare("SELECT * FROM `leads` WHERE `status` = ? ORDER BY `id` DESC");
+            $stmt->execute([$status]);
+            $leads = $stmt->fetchAll();
+        } else {
+            $leads = $db->query("SELECT * FROM `leads` ORDER BY `id` DESC LIMIT 300")->fetchAll();
+        }
+
+        $kpi = [
+            'staged'     => (int)$db->query("SELECT COUNT(*) FROM `ai_lead_staging` WHERE `status` = 'Staged'")->fetchColumn(),
+            'pending'    => (int)$db->query("SELECT COUNT(*) FROM `leads` WHERE `status` = 'Pending'")->fetchColumn(),
+            'sent'       => (int)$db->query("SELECT COUNT(*) FROM `leads` WHERE `status` = 'Sent'")->fetchColumn(),
+            'replied'    => (int)$db->query("SELECT COUNT(*) FROM `leads` WHERE `status` = 'Replied'")->fetchColumn(),
+            'interested' => (int)$db->query("SELECT COUNT(*) FROM `leads` WHERE `status` = 'Interested'")->fetchColumn(),
+            'closed'     => (int)$db->query("SELECT COUNT(*) FROM `leads` WHERE `status` = 'Closed'")->fetchColumn(),
+            'today_sent' => (int)$db->query("SELECT COUNT(*) FROM `outreach_logs` WHERE `sent_date` = CURDATE()")->fetchColumn(),
+            'month_sent' => (int)$db->query("SELECT COUNT(*) FROM `outreach_logs` WHERE MONTH(`sent_date`) = MONTH(CURDATE()) AND YEAR(`sent_date`) = YEAR(CURDATE())")->fetchColumn(),
+        ];
+        $logs = $db->query("SELECT * FROM `outreach_logs` ORDER BY `id` DESC LIMIT 50")->fetchAll();
+
+        $this->success(['leads' => $leads, 'kpi' => $kpi, 'outreach_logs' => $logs], 'Leads retrieved');
+    }
+
+    public function addManual(): void
+    {
+        $body = $this->getJsonBody();
+        $urls = $body['urls'] ?? [];
+        if (is_string($urls)) {
+            $urls = preg_split('/[\r\n,]+/', $urls) ?: [];
+        }
+        $niche = trim((string)($body['niche'] ?? 'General')) ?: 'General';
+        $db = Database::getConnection();
+        $ins = $db->prepare("
+            INSERT IGNORE INTO `leads` (`page_name`, `clean_url`, `messenger_url`, `niche`, `status`)
+            VALUES (:pname, :curl, :murl, :niche, 'Pending')
+        ");
+
+        $added = 0;
+        $skipped = 0;
+        foreach ($urls as $raw) {
+            [$cu, $mu] = $this->normalizeFbUrl((string)$raw);
+            if ($cu === '') {
+                $skipped++;
+                continue;
+            }
+            $slug = trim((string)parse_url($cu, PHP_URL_PATH), '/');
+            $pname = ucwords(str_replace(['-', '_', '.'], ' ', $slug)) ?: 'FB Page';
+            $ins->execute([':pname' => $pname, ':curl' => $cu, ':murl' => $mu, ':niche' => $niche]);
+            if ($ins->rowCount() > 0) {
+                $added++;
+            } else {
+                $skipped++;
+            }
+        }
+        $this->success(['added' => $added, 'skipped' => $skipped], "Added {$added} leads");
+    }
+
+    public function updateStatus(): void
+    {
+        $body = $this->getJsonBody();
+        $id = (int)($body['id'] ?? 0);
+        $status = trim((string)($body['status'] ?? ''));
+        $tpl = trim((string)($body['template_used'] ?? 'dm_with_link'));
+        if ($id <= 0 || !in_array($status, ['Pending', 'Sent', 'Replied', 'Interested', 'Skipped', 'Closed'], true)) {
+            $this->error('Invalid lead id or status', 422);
+            return;
+        }
+        $db = Database::getConnection();
+        $leadStmt = $db->prepare("SELECT * FROM `leads` WHERE `id` = ? LIMIT 1");
+        $leadStmt->execute([$id]);
+        $lead = $leadStmt->fetch();
+        if (!$lead) {
+            $this->error('Lead not found', 404);
+            return;
+        }
+
+        if ($status === 'Sent') {
+            $db->prepare("UPDATE `leads` SET `status` = 'Sent', `sent_at` = NOW() WHERE `id` = ?")->execute([$id]);
+            $db->prepare("INSERT INTO `outreach_logs` (`page_url`, `page_name`, `template_used`, `sent_date`, `sent_time`) VALUES (?, ?, ?, CURDATE(), CURTIME())")
+                ->execute([$lead['clean_url'], $lead['page_name'], $tpl]);
+        } else {
+            $db->prepare("UPDATE `leads` SET `status` = ? WHERE `id` = ?")->execute([$status, $id]);
+        }
+        $this->success(['id' => $id, 'status' => $status], 'Lead status updated');
+    }
+
+    public function deleteLead(): void
+    {
+        $body = $this->getJsonBody();
+        $db = Database::getConnection();
+        if (($body['action'] ?? '') === 'delete_all_pending') {
+            $db->exec("DELETE FROM `leads` WHERE `status` = 'Pending'");
+            $this->success(['deleted' => 'all_pending'], 'Cleared Pending queue');
+            return;
+        }
+        $id = (int)($body['id'] ?? 0);
+        if ($id <= 0) {
+            $this->error('Invalid id', 422);
+            return;
+        }
+        $db->prepare("DELETE FROM `leads` WHERE `id` = ?")->execute([$id]);
+        $this->success(['deleted' => $id], 'Lead deleted');
+    }
+}
