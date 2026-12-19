@@ -15,9 +15,9 @@ class VpsController extends Controller
         $raw = file_get_contents('php://input');
         $body = json_decode((string)$raw, true);
 
-        $expectedKey = trim((string)Env::get('VPS_API_KEY', ''));
+        $expectedKey = trim((string)(Env::get('VPS_API_KEY', '') ?: Env::get('PONNOSTACK_VPS_KEY', '')));
         if ($expectedKey === '') {
-            $this->error('Server VPS_API_KEY not configured in .env', 401);
+            $this->error('Server VPS_API_KEY / PONNOSTACK_VPS_KEY not configured in .env', 401);
             return;
         }
 
