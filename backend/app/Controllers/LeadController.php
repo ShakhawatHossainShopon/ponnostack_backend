@@ -33,12 +33,15 @@ class LeadController extends Controller
     private function normalizeFbUrl(string $raw): array
     {
         $raw = trim($raw);
-        if ($raw === '' || (!str_contains(strtolower($raw), 'facebook.com/') && !str_contains(strtolower($raw), 'fb.com/'))) {
+        $low = strtolower($raw);
+        if ($raw === '' || (strpos($low, 'facebook.com/') === false && strpos($low, 'fb.com/') === false)) {
             return ['', ''];
         }
         $parts = parse_url($raw);
         $path = trim((string)($parts['path'] ?? ''), '/');
-        $segs = array_values(array_filter(explode('/', $path), fn($s) => $s !== ''));
+        $segs = array_values(array_filter(explode('/', $path), function ($s) {
+            return $s !== '';
+        }));
         if (empty($segs)) {
             return ['', ''];
         }

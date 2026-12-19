@@ -344,7 +344,7 @@ class Migration
         $db->exec("CREATE TABLE IF NOT EXISTS `leads` (
             `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
             `page_name` VARCHAR(255) NOT NULL,
-            `clean_url` VARCHAR(500) NOT NULL UNIQUE,
+            `clean_url` VARCHAR(500) NOT NULL,
             `messenger_url` VARCHAR(500) NOT NULL,
             `niche` VARCHAR(100) DEFAULT 'General',
             `status` ENUM('Pending','Sent','Replied','Interested','Skipped','Closed') DEFAULT 'Pending',
@@ -352,6 +352,7 @@ class Migration
             `sent_at` DATETIME DEFAULT NULL,
             `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            UNIQUE KEY `unique_leads_clean_url` (`clean_url`(191)),
             INDEX `idx_leads_status` (`status`),
             INDEX `idx_leads_created` (`created_at`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;");
@@ -377,7 +378,7 @@ class Migration
             `keyword` VARCHAR(255) NOT NULL,
             `is_active` TINYINT(1) DEFAULT 1,
             `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            UNIQUE KEY `unique_kw` (`method_type`, `keyword`)
+            UNIQUE KEY `unique_kw` (`method_type`, `keyword`(150))
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;");
         $kwCount = (int)$db->query("SELECT COUNT(*) FROM `keywords`")->fetchColumn();
         if ($kwCount === 0) {
@@ -411,7 +412,7 @@ class Migration
             `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
             `batch_id` VARCHAR(100) NOT NULL,
             `page_name` VARCHAR(255) NOT NULL,
-            `clean_url` VARCHAR(500) NOT NULL UNIQUE,
+            `clean_url` VARCHAR(500) NOT NULL,
             `messenger_url` VARCHAR(500) NOT NULL,
             `keyword_matched` VARCHAR(255) DEFAULT NULL,
             `source` ENUM('meta_ads','fb_search','google_maps') NOT NULL DEFAULT 'fb_search',
@@ -419,6 +420,7 @@ class Migration
             `ai_reason` TEXT DEFAULT NULL,
             `status` ENUM('Staged','Imported','Rejected') NOT NULL DEFAULT 'Staged',
             `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE KEY `unique_staging_clean_url` (`clean_url`(191)),
             INDEX `idx_staging_status` (`status`),
             INDEX `idx_staging_batch` (`batch_id`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;");
