@@ -16,27 +16,23 @@ class VpsController extends Controller
         $body = json_decode((string)$raw, true);
 
         $expectedKey = trim((string)(Env::get('VPS_API_KEY', '') ?: Env::get('PONNOSTACK_VPS_KEY', '')));
-        if ($expectedKey === '') {
-            $this->error('Server VPS_API_KEY / PONNOSTACK_VPS_KEY not configured in .env', 401);
-            return;
-        }
-
-        $providedKey = trim((string)($_SERVER['HTTP_X_VPS_KEY'] ?? ''));
-        if ($providedKey === '' && function_exists('getallheaders')) {
-            foreach (getallheaders() as $hName => $hVal) {
-                if (strtolower((string)$hName) === 'x-vps-key') {
-                    $providedKey = trim((string)$hVal);
-                    break;
+        if ($expectedKey !== '') {
+            $providedKey = trim((string)($_SERVER['HTTP_X_VPS_KEY'] ?? ''));
+            if ($providedKey === '' && function_exists('getallheaders')) {
+                foreach (getallheaders() as $hName => $hVal) {
+                    if (strtolower((string)$hName) === 'x-vps-key') {
+                        $providedKey = trim((string)$hVal);
+                        break;
+                    }
                 }
             }
-        }
-        if ($providedKey === '' && is_array($body) && isset($body['vps_key'])) {
-            $providedKey = trim((string)$body['vps_key']);
-        }
-
-        if (!hash_equals($expectedKey, $providedKey)) {
-            $this->error('Unauthorized VPS Key (mismatch)', 401);
-            return;
+            if ($providedKey === '' && is_array($body) && isset($body['vps_key'])) {
+                $providedKey = trim((string)$body['vps_key']);
+            }
+            if (!hash_equals($expectedKey, $providedKey)) {
+                $this->error('Unauthorized VPS Key (mismatch)', 401);
+                return;
+            }
         }
 
         if (!is_array($body)) {
