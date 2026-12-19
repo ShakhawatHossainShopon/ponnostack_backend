@@ -196,15 +196,25 @@ $apiBase = '../api';
 
       <!-- LIVE AGENT HUNT STATUS & TIMELINE -->
       <div id="hunt-status-panel" class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
+        <!-- Interactive 5-Step Pipeline Stepper -->
+        <div class="grid grid-cols-5 gap-2 text-center text-[10px] font-bold">
+          <div id="step-pill-1" class="px-2 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-400">1. Queued</div>
+          <div id="step-pill-2" class="px-2 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-400">2. Hunting</div>
+          <div id="step-pill-3" class="px-2 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-400">3. Verifying</div>
+          <div id="step-pill-4" class="px-2 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-400">4. Staging</div>
+          <div id="step-pill-5" class="px-2 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-400">5. Done</div>
+        </div>
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2">
+            <span id="hunt-spinner" class="hidden w-3.5 h-3.5 border-2 border-emerald-600 border-t-transparent rounded-full spinner"></span>
             <span id="hunt-state-pill" class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-slate-200 text-slate-700">IDLE</span>
             <span id="hunt-step-text" class="text-xs font-semibold text-slate-700">Ready to start</span>
           </div>
           <div class="text-xs text-slate-500">
-            Found <strong id="hunt-found" class="text-emerald-700">0</strong> / <span id="hunt-target">50</span> Qualified (No Website)
-            · Filtered (Has Website): <strong id="hunt-skip-web" class="text-amber-700">0</strong>
-            · Invalid/Foreign: <strong id="hunt-skip-inv" class="text-slate-600">0</strong>
+            Found <strong id="hunt-found" class="text-emerald-700">0</strong> / <span id="hunt-target">50</span> Qualified
+            · Has Website: <strong id="hunt-skip-web" class="text-amber-700">0</strong>
+            · Invalid: <strong id="hunt-skip-inv" class="text-slate-600">0</strong>
+            · <span id="hunt-eta" class="font-bold text-slate-700">ETA: ~10–12m for 50</span>
           </div>
         </div>
         <div class="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
@@ -447,21 +457,35 @@ https://demo.ponnostack.shop
       <div class="bg-white p-4 rounded-2xl border border-slate-200 text-center"><div id="qt-pending" class="text-2xl font-extrabold text-emerald-700">0</div><div class="text-xs text-slate-500">Pending Remaining</div></div>
     </div>
 
-    <div class="bg-white p-8 rounded-2xl border border-emerald-200 shadow-xs text-center space-y-4">
-      <div class="text-xs text-slate-500">Current Target Page:</div>
-      <div id="qt-target" class="text-base font-extrabold text-emerald-800 break-all">No pending leads</div>
-      <div>
-        <select id="qt-tpl" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium">
-          <option value="dm_with_link">মেসেঞ্জার ডিএম (ভার্সন ২ — লিংকসহ)</option>
-          <option value="dm_no_link">মেসেঞ্জার ডিএম (ভার্সন ১ — লিংক ছাড়া)</option>
-        </select>
+    <div class="bg-white p-6 rounded-2xl border border-emerald-200 shadow-xs space-y-4">
+      <div class="text-center space-y-1">
+        <div class="text-xs text-slate-500">Current Target Page:</div>
+        <div id="qt-target" class="text-base font-extrabold text-emerald-800 break-all">No pending leads</div>
+        <div id="qt-meta" class="text-xs text-slate-500"></div>
       </div>
-      <button id="qt-launch-btn" onclick="openAndCopyNext()" class="px-6 py-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold shadow-sm">
-        🚀 Open Messenger & Copy Message
-      </button>
-      <div class="flex justify-center gap-2">
-        <button onclick="markCurrentLead('Skipped')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold">⏭️ Skip</button>
-        <button onclick="markCurrentLead('Sent')" class="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold">✓ Mark Sent</button>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+        <div class="space-y-2">
+          <label class="text-[11px] font-bold text-slate-500">Select Outreach Message Template</label>
+          <select id="qt-tpl" onchange="updateQtPreview()" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium">
+            <option value="dm_with_link">মেসেঞ্জার ডিএম (ভার্সন ২ — লিংকসহ)</option>
+            <option value="dm_no_link">মেসেঞ্জার ডিএম (ভার্সন ১ — লিংক ছাড়া)</option>
+          </select>
+          <div class="flex flex-wrap gap-2 pt-2">
+            <button id="qt-launch-btn" onclick="openAndCopyNext(this)" class="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-sm">
+              🚀 Open Messenger & Copy
+            </button>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="markCurrentLead('Sent', 'dm_with_link', this)" class="px-3 py-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold">✓ Sent</button>
+            <button onclick="markCurrentLead('Replied', 'dm_with_link', this)" class="px-3 py-2 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-800 text-xs font-bold">💬 Replied</button>
+            <button onclick="markCurrentLead('Interested', 'dm_with_link', this)" class="px-3 py-2 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-xs font-bold">⭐ Interested</button>
+            <button onclick="markCurrentLead('Skipped', 'dm_with_link', this)" class="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold">⏭️ Skip</button>
+          </div>
+        </div>
+        <div>
+          <label class="text-[11px] font-bold text-slate-500">Live Message Preview (Auto-Copied)</label>
+          <textarea id="qt-preview" rows="6" class="mt-1 w-full p-3 rounded-xl border border-slate-200 bg-slate-50 text-xs font-sans outline-none"></textarea>
+        </div>
       </div>
     </div>
   </section>
@@ -564,6 +588,27 @@ async function pollHuntStatus() {
     const j = await r.json();
     const job = j.data?.job;
     if (!job) return;
+    const isActive = ['PENDING', 'RUNNING', 'HUNTING', 'VERIFYING', 'STAGING'].includes(job.status);
+    document.getElementById('hunt-spinner').classList.toggle('hidden', !isActive);
+    const stepText = (job.current_step || '').toLowerCase();
+    const activeStep = job.status === 'COMPLETED' ? 5 : (stepText.includes('stag') ? 4 : (stepText.includes('verify') ? 3 : (job.status === 'RUNNING' ? 2 : (job.status === 'PENDING' ? 1 : 0))));
+    [1,2,3,4,5].forEach(n => {
+      const el = document.getElementById(`step-pill-${n}`);
+      if (!el) return;
+      if (n < activeStep || (job.status === 'COMPLETED' && n === 5)) {
+        el.className = 'px-2 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800';
+      } else if (n === activeStep && isActive) {
+        el.className = 'px-2 py-1.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-800 animate-pulse';
+      } else {
+        el.className = 'px-2 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-400';
+      }
+    });
+    const rem = Math.max(0, (job.target_limit || 50) - (job.found_count || 0));
+    const etaSec = isActive ? rem * 14 : 0;
+    const etaMin = Math.floor(etaSec / 60);
+    const etaRem = etaSec % 60;
+    document.getElementById('hunt-eta').textContent = isActive ? `ETA: ~${etaMin}m ${etaRem}s` : (job.status === 'COMPLETED' ? 'Completed!' : 'ETA: ~10–12m for 50');
+
     document.getElementById('hunt-state-pill').textContent = job.status;
     document.getElementById('hunt-step-text').textContent = `${job.current_keyword || ''} · ${job.current_source || ''} — ${job.current_step || ''}`;
     document.getElementById('hunt-found').textContent = job.found_count;
@@ -639,7 +684,9 @@ async function loadData() {
     document.getElementById('qt-today').textContent = kpi.today_sent || 0;
     document.getElementById('qt-pending').textContent = allPending.length;
     document.getElementById('qt-target').textContent = allPending.length ? `${allPending[0].page_name} — ${allPending[0].clean_url}` : 'No pending leads';
+    document.getElementById('qt-meta').innerHTML = allPending.length ? `<a href="${allPending[0].clean_url}" target="_blank" class="text-emerald-700 hover:underline font-semibold">Open FB Page</a> · ${allPending[0].notes || allPending[0].niche || ''}` : '';
     document.getElementById('qt-launch-btn').disabled = allPending.length === 0;
+    updateQtPreview();
 
     // Analytics
     document.getElementById('analytics-kpis').innerHTML = [
@@ -703,26 +750,38 @@ async function deleteAllPending(btn) {
   } finally { btn.disabled = false; }
 }
 
-async function openAndCopyNext() {
+function updateQtPreview() {
+  const tplKey = document.getElementById('qt-tpl')?.value || 'dm_with_link';
+  const tplId = tplKey === 'dm_no_link' ? 'tpl-dm1' : 'tpl-dm2';
+  const box = document.getElementById('qt-preview');
+  if (box) box.value = document.getElementById(tplId)?.textContent || '';
+}
+
+async function openAndCopyNext(btn) {
   if (!allPending.length) return;
   const lead = allPending[0];
   const tplKey = document.getElementById('qt-tpl').value;
-  const tplId = tplKey === 'dm_no_link' ? 'tpl-dm1' : 'tpl-dm2';
-  const msg = document.getElementById(tplId)?.textContent || '';
-  await navigator.clipboard.writeText(msg).catch(() => {});
-  window.open(lead.messenger_url, '_blank');
-  await markCurrentLead('Sent', tplKey);
+  const msg = document.getElementById('qt-preview')?.value || '';
+  if (btn) btn.disabled = true;
+  try {
+    await navigator.clipboard.writeText(msg).catch(() => {});
+    window.open(lead.messenger_url, '_blank');
+    await markCurrentLead('Sent', tplKey);
+  } finally { if (btn) btn.disabled = false; }
 }
 
-async function markCurrentLead(status, tpl = 'dm_with_link') {
+async function markCurrentLead(status, tpl = 'dm_with_link', btn = null) {
   if (!allPending.length) return;
   const lead = allPending[0];
-  await fetch(`${API}/leads/status`, {
-    method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({ id: lead.id, status, template_used: tpl })
-  });
-  toast(`${lead.page_name} marked ${status}`);
-  loadData();
+  if (btn) btn.disabled = true;
+  try {
+    await fetch(`${API}/leads/status`, {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ id: lead.id, status, template_used: tpl })
+    });
+    toast(`${lead.page_name} marked ${status}`);
+    await loadData();
+  } finally { if (btn) btn.disabled = false; }
 }
 
 async function loadKeywordsLib() {
