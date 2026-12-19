@@ -12,7 +12,15 @@ class VpsController extends Controller
 {
     public function sync(): void
     {
+        $raw = file_get_contents('php://input');
+        $body = json_decode((string)$raw, true);
+
         $expectedKey = trim((string)Env::get('VPS_API_KEY', ''));
+        if ($expectedKey === '') {
+            $this->error('Server VPS_API_KEY not configured in .env', 401);
+            return;
+        }
+
         $providedKey = trim((string)($_SERVER['HTTP_X_VPS_KEY'] ?? ''));
         if ($providedKey === '' && function_exists('getallheaders')) {
             foreach (getallheaders() as $hName => $hVal) {
@@ -22,14 +30,15 @@ class VpsController extends Controller
                 }
             }
         }
+        if ($providedKey === '' && is_array($body) && isset($body['vps_key'])) {
+            $providedKey = trim((string)$body['vps_key']);
+        }
 
-        if ($expectedKey === '' || !hash_equals($expectedKey, $providedKey)) {
-            $this->error('Unauthorized VPS Key', 401);
+        if (!hash_equals($expectedKey, $providedKey)) {
+            $this->error('Unauthorized VPS Key (mismatch)', 401);
             return;
         }
 
-        $raw = file_get_contents('php://input');
-        $body = json_decode((string)$raw, true);
         if (!is_array($body)) {
             $this->error('Invalid JSON payload', 422);
             return;

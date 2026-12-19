@@ -12,9 +12,13 @@ declare(strict_types=1);
 require_once __DIR__ . '/app/Core/Autoloader.php';
 \App\Core\Autoloader::register();
 
-// 2. Load Environment Variables (Checks backend/.env or root .env)
-$envPath = file_exists(__DIR__ . '/.env') ? __DIR__ . '/.env' : dirname(__DIR__) . '/.env';
-\App\Core\Env::load($envPath);
+// 2. Load Environment Variables (Load root .env and backend/.env if present)
+if (file_exists(dirname(__DIR__) . '/.env')) {
+    \App\Core\Env::load(dirname(__DIR__) . '/.env');
+}
+if (file_exists(__DIR__ . '/.env')) {
+    \App\Core\Env::load(__DIR__ . '/.env');
+}
 
 // 3. Auto-Migrate Database (Ensures required tables & default seeds exist)
 try {
