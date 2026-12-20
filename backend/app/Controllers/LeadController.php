@@ -10,9 +10,9 @@ use App\Core\Env;
 
 class LeadController extends Controller
 {
-    private const DAILY_QUOTA = 50;
+    private const DEFAULT_DAILY_QUOTA = 20;
 
-    private function getBdtCycleInfo(\PDO $db): array
+    private function getBdtCycleInfo(\PDO $db, ?int $quotaOverride = null): array
     {
         $tzBdt = new \DateTimeZone('Asia/Dhaka');
         $tzUtc = new \DateTimeZone('UTC');
@@ -22,17 +22,21 @@ class LeadController extends Controller
         $cycleEndBdt = $cycleStartBdt->modify('+1 day');
         $cycleStartUtc = $cycleStartBdt->setTimezone($tzUtc)->format('Y-m-d H:i:s');
 
+        $quota = ($quotaOverride !== null && $quotaOverride >= 5 && $quotaOverride <= 100)
+            ? $quotaOverride
+            : self::DEFAULT_DAILY_QUOTA;
+
         $stmt = $db->prepare("SELECT COUNT(*) FROM `ai_lead_staging` WHERE `created_at` >= ?");
         $stmt->execute([$cycleStartUtc]);
         $fetchedToday = (int)$stmt->fetchColumn();
-        $remaining = max(0, self::DAILY_QUOTA - $fetchedToday);
+        $remaining = max(0, $quota - $fetchedToday);
 
         return [
             'cycle_date'       => $opDate,
-            'daily_quota'      => self::DAILY_QUOTA,
+            'daily_quota'      => $quota,
             'daily_fetched'    => $fetchedToday,
             'daily_remaining'  => $remaining,
-            'daily_locked'     => $fetchedToday >= self::DAILY_QUOTA,
+            'daily_locked'     => $fetchedToday >= $quota,
             'next_reset_bdt'   => $cycleEndBdt->format('d M Y, 03:00 A\M') . ' BDT',
             'seconds_to_reset' => max(0, $cycleEndBdt->getTimestamp() - $nowBdt->getTimestamp()),
             'cycle_start_utc'  => $cycleStartUtc,
@@ -108,9 +112,10 @@ class LeadController extends Controller
             return;
         }
 
-        $cycle = $this->getBdtCycleInfo($db);
+        $requestedLimit = max(1, min(100, (int)($body['limit'] ?? self::DEFAULT_DAILY_QUOTA)));
+        $cycle = $this->getBdtCycleInfo($db, $requestedLimit);
         if ($cycle['daily_locked']) {
-            $this->error("Daily 50-lead quota reached for {$cycle['cycle_date']}. Unlocks after 3:00 AM BDT ({$cycle['next_reset_bdt']}).", 429);
+            $this->error("Daily {$requestedLimit}-lead quota reached for {$cycle['cycle_date']}. Unlocks after 3:00 AM BDT ({$cycle['next_reset_bdt']}).", 429);
             return;
         }
 
@@ -126,8 +131,7 @@ class LeadController extends Controller
         if (empty($sources)) {
             $sources = $allowedSources;
         }
-        $requestedLimit = max(1, min(self::DAILY_QUOTA, (int)($body['limit'] ?? self::DAILY_QUOTA)));
-        $limit = min($requestedLimit, $cycle['daily_remaining']);
+        $limit = $cycle['daily_remaining'];
         $batchId = 'batch_' . date('Ymd_His') . '_' . substr(bin2hex(random_bytes(3)), 0, 6);
 
         // Cancel any stale PENDING jobs
@@ -190,7 +194,8 @@ class LeadController extends Controller
             ];
         }
         $stagedCount = (int)$db->query("SELECT COUNT(*) FROM `ai_lead_staging` WHERE `status` = 'Staged'")->fetchColumn();
-        $cycle = $this->getBdtCycleInfo($db);
+        $quotaParam = isset($_GET['quota']) ? (int)$_GET['quota'] : ($job ? (int)$job['target_limit'] : self::DEFAULT_DAILY_QUOTA);
+        $cycle = $this->getBdtCycleInfo($db, $quotaParam);
         $this->success(['job' => $job, 'staged_count' => $stagedCount, 'cycle' => $cycle], 'Hunt status');
     }
 

@@ -1,8 +1,9 @@
-# Ponnostack Backend (`v2.2.2`)
+# Ponnostack Backend (`v2.2.3`)
 
 Multi-tenant SaaS & e-commerce backend (`backend/`) with Pure Light Mode Admin Portal (`backend/admin/`), Dedicated AI Workspace (`backend/ai-workspace/`), and Personal VPS Bridge (`/api/vps/sync`, `/api/vps/status`, `index.php?page=vps_status`).
 
 ## Release Log
+- **`v2.2.3`**: Dynamic Daily Quota synced with `Lead Limit` input (`DEFAULT_DAILY_QUOTA = 20`, updates `X/20` or user-entered limit live).
 - **`v2.2.2`**: Persist selected keywords (`selectedLibKeywords` & `selectedResKeywords` Sets) when switching tag filter tabs in Keywords & AI Research.
 - **`v2.2.1`**: Set default AI Lead Hunter `Lead Limit` to `20` (still editable up to `50` daily quota).
 - **`v2.2.0`**: Upgraded Analytics (`GET /api/leads/analytics` + `#analytics`) with Monthly & Weekly focus KPIs, Daily/Monthly averages, Chart.js Monthly & Weekly graphs, and an interactive Per-Date Outreach Calendar.

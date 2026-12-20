@@ -228,7 +228,7 @@ $apiBase = '../api';
           </div>
           <div>
             <label class="block text-[11px] font-bold text-slate-500 mb-1">Lead Limit</label>
-            <input id="hunt-limit" type="number" min="5" max="100" value="20" class="w-24 px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold outline-none">
+            <input id="hunt-limit" type="number" min="5" max="100" value="20" oninput="pollHuntStatus()" class="w-24 px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold outline-none">
           </div>
         </div>
 
@@ -807,14 +807,15 @@ async function pollHuntStatus() {
   if (syncSpin) syncSpin.classList.remove('hidden');
   if (syncTxt) syncTxt.textContent = 'Updating live status...';
   try {
-    const r = await fetch(`${API}/leads/hunt-status`);
+    const qLim = parseInt(document.getElementById('hunt-limit')?.value || '20', 10) || 20;
+    const r = await fetch(`${API}/leads/hunt-status?quota=${encodeURIComponent(qLim)}`);
     const j = await r.json();
     const cycle = j.data?.cycle || {};
     const job = j.data?.job;
 
     // Update 3AM BDT Cycle Banner & Quota Pill
     const fetchedToday = cycle.daily_fetched ?? 0;
-    const quota = cycle.daily_quota ?? 50;
+    const quota = cycle.daily_quota ?? qLim;
     const locked = !!cycle.daily_locked;
     const pill = document.getElementById('daily-can-gen-pill');
     const resetEl = document.getElementById('cycle-reset-text');
