@@ -96,8 +96,15 @@ class LeadController extends Controller
         $db = Database::getConnection();
 
         if (($body['action'] ?? '') === 'stop') {
-            $db->exec("UPDATE `lead_hunt_jobs` SET `status` = 'STOPPED', `current_step` = 'Stop requested by user' WHERE `status` IN ('PENDING', 'RUNNING')");
-            $this->success(['stopped' => true], 'Stop signal queued');
+            $activeBatches = $db->query("SELECT `batch_id` FROM `lead_hunt_jobs` WHERE `status` IN ('PENDING', 'RUNNING')")->fetchAll(\PDO::FETCH_COLUMN) ?: [];
+            if (!empty($activeBatches)) {
+                $delStaged = $db->prepare("DELETE FROM `ai_lead_staging` WHERE `batch_id` = ? AND `status` = 'Staged'");
+                foreach ($activeBatches as $ab) {
+                    $delStaged->execute([(string)$ab]);
+                }
+            }
+            $db->exec("DELETE FROM `lead_hunt_jobs` WHERE `status` IN ('PENDING', 'RUNNING', 'STOPPED')");
+            $this->success(['stopped' => true, 'cleared' => true], 'Hunt stopped and partial batch cleared');
             return;
         }
 

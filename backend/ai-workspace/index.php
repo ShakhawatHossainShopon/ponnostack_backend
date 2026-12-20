@@ -235,8 +235,8 @@ $apiBase = '../api';
           <button id="btn-start-hunt" onclick="startHunt(this)" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-sm cursor-pointer">
             <i data-lucide="play" class="w-4 h-4"></i> Generate Leads with AI Agent
           </button>
-          <button id="btn-stop-hunt" onclick="stopHunt(this)" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold cursor-pointer">
-            <i data-lucide="square" class="w-3.5 h-3.5"></i> Stop Hunt
+          <button id="btn-stop-hunt" onclick="stopHunt(this)" class="hidden inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm cursor-pointer">
+            <i data-lucide="square" class="w-3.5 h-3.5"></i> Stop Hunt & Clear
           </button>
         </div>
       </div>
@@ -641,14 +641,14 @@ async function startHunt(btn) {
 }
 
 async function stopHunt(btn) {
-  setBtnLoading(btn, true, 'Stopping...');
+  setBtnLoading(btn, true, 'Stopping & Clearing...');
   try {
     await fetch(`${API}/leads/hunt-request`, {
       method: 'POST', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({ action: 'stop' })
     });
-    toast('Stop signal sent to Agent');
-    await pollHuntStatus();
+    toast('Hunt stopped & partial batch cleared');
+    await Promise.all([pollHuntStatus(), loadData()]);
   } finally { setBtnLoading(btn, false); }
 }
 
@@ -689,14 +689,44 @@ async function pollHuntStatus() {
     if (document.getElementById('flow-step1')) {
       document.getElementById('flow-step1').textContent = locked ? `${fetchedToday}/${quota} (Locked until 3AM)` : `${fetchedToday} / ${quota} fetched today`;
     }
-    if (startBtn && !startBtn.dataset.origHtml) {
-      startBtn.disabled = locked;
-      startBtn.classList.toggle('opacity-50', locked);
-      startBtn.classList.toggle('cursor-not-allowed', locked);
+    const stopBtn = document.getElementById('btn-stop-hunt');
+    if (!job) {
+      if (startBtn) {
+        startBtn.classList.remove('hidden');
+        if (!startBtn.dataset.origHtml) {
+          startBtn.disabled = locked;
+          startBtn.classList.toggle('opacity-50', locked);
+          startBtn.classList.toggle('cursor-not-allowed', locked);
+        }
+      }
+      if (stopBtn) stopBtn.classList.add('hidden');
+      document.getElementById('hunt-spinner').classList.add('hidden');
+      document.getElementById('hunt-state-pill').textContent = locked ? 'CYCLE OVER' : 'IDLE';
+      document.getElementById('hunt-step-text').textContent = locked ? 'Daily 50/50 cycle complete (unlocks 3:00 AM BDT)' : 'Ready to start';
+      document.getElementById('hunt-found').textContent = '0';
+      document.getElementById('hunt-target').textContent = '50';
+      document.getElementById('hunt-skip-web').textContent = '0';
+      document.getElementById('hunt-skip-inv').textContent = '0';
+      document.getElementById('hunt-eta').textContent = locked ? 'Cycle Over' : 'ETA: ~10–12m for 50';
+      document.getElementById('hunt-progress-bar').style.width = '0%';
+      document.getElementById('hunt-timeline').innerHTML = '<div class="text-slate-400 italic">No timeline events yet.</div>';
+      [1,2,3,4,5].forEach(n => {
+        const el = document.getElementById(`step-pill-${n}`);
+        if (el) el.className = 'px-2 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-400';
+      });
+      return;
     }
 
-    if (!job) return;
     const isActive = ['PENDING', 'RUNNING', 'HUNTING', 'VERIFYING', 'STAGING'].includes(job.status);
+    if (startBtn) {
+      startBtn.classList.toggle('hidden', isActive);
+      if (!isActive && !startBtn.dataset.origHtml) {
+        startBtn.disabled = locked;
+        startBtn.classList.toggle('opacity-50', locked);
+        startBtn.classList.toggle('cursor-not-allowed', locked);
+      }
+    }
+    if (stopBtn) stopBtn.classList.toggle('hidden', !isActive);
     document.getElementById('hunt-spinner').classList.toggle('hidden', !isActive);
     const stepText = (job.current_step || '').toLowerCase();
     const activeStep = job.status === 'COMPLETED' ? 5 : (stepText.includes('stag') ? 4 : (stepText.includes('verify') ? 3 : (job.status === 'RUNNING' ? 2 : (job.status === 'PENDING' ? 1 : 0))));
