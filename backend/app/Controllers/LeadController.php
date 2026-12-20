@@ -401,19 +401,28 @@ class LeadController extends Controller
         if (is_string($rawList)) {
             $rawList = preg_split('/[\r\n,]+/', $rawList) ?: [];
         }
-        $method = trim((string)($body['method_type'] ?? 'meta_ads'));
-        if (!in_array($method, ['meta_ads', 'fb_search', 'google_maps'], true)) {
-            $method = 'meta_ads';
+        $defaultMethod = trim((string)($body['method_type'] ?? 'meta_ads'));
+        if (!in_array($defaultMethod, ['meta_ads', 'fb_search', 'google_maps'], true)) {
+            $defaultMethod = 'meta_ads';
         }
         $db = Database::getConnection();
         $ins = $db->prepare("INSERT IGNORE INTO `keywords` (`method_type`, `keyword`) VALUES (?, ?)");
         $added = 0;
-        foreach ((array)$rawList as $kw) {
-            $clean = mb_substr(trim((string)$kw), 0, 200);
+        foreach ((array)$rawList as $item) {
+            if (is_array($item)) {
+                $clean = mb_substr(trim((string)($item['keyword'] ?? '')), 0, 200);
+                $m = trim((string)($item['method_type'] ?? $defaultMethod));
+            } else {
+                $clean = mb_substr(trim((string)$item), 0, 200);
+                $m = $defaultMethod;
+            }
+            if (!in_array($m, ['meta_ads', 'fb_search', 'google_maps'], true)) {
+                $m = $defaultMethod;
+            }
             if ($clean === '') {
                 continue;
             }
-            $ins->execute([$method, $clean]);
+            $ins->execute([$m, $clean]);
             if ($ins->rowCount() > 0) {
                 $added++;
             }

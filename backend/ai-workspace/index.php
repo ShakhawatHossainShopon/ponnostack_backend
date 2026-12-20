@@ -367,28 +367,37 @@ https://demo.ponnostack.shop
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-      <!-- GEMINI AI RESEARCH -->
+      <!-- GEMINI AI RESEARCH (NO METHOD INPUT — TAGGED RESULTS WITH FILTER) -->
       <div class="bg-white p-6 rounded-2xl border border-emerald-200 shadow-xs space-y-4">
         <h2 class="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-          <i data-lucide="sparkles" class="w-4 h-4 text-emerald-700"></i> Research & Auto-Import with Gemini AI
+          <i data-lucide="sparkles" class="w-4 h-4 text-emerald-700"></i> Research Keywords with Gemini AI
         </h2>
         <div class="space-y-3">
           <div>
-            <label class="text-[11px] font-bold text-slate-500">Niche / Product Topic</label>
+            <label class="text-[11px] font-bold text-slate-500">Niche / Product Topic (Generates Tagged Keywords Across All Sources)</label>
             <input id="kw-res-topic" type="text" placeholder="e.g. Women Saree, Panjabi, Organic Food, Gadgets" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 text-xs outline-none focus:ring-2 focus:ring-emerald-500">
           </div>
-          <div>
-            <label class="text-[11px] font-bold text-slate-500">Target Method</label>
-            <select id="kw-res-method" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium">
-              <option value="meta_ads">Meta Ad Library (meta_ads)</option>
-              <option value="fb_search">Facebook Search (fb_search)</option>
-              <option value="google_maps">Google Maps (google_maps)</option>
-            </select>
-          </div>
-          <button onclick="researchKeywordsAI(this)" class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold">
-            <i data-lucide="wand-2" class="w-4 h-4"></i> Research & Import Keywords with Gemini
+          <button onclick="researchKeywordsAI(this)" class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold cursor-pointer">
+            <i data-lucide="wand-2" class="w-4 h-4"></i> Research Tagged Keywords with Gemini
           </button>
           <div id="kw-res-status" class="text-xs text-slate-500 hidden bg-slate-50 p-3 rounded-xl border border-slate-200"></div>
+
+          <!-- Researched Results Filter & Import -->
+          <div id="kw-res-box" class="hidden space-y-3 pt-2 border-t border-slate-100">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap gap-1.5 text-[11px] font-bold" id="kw-res-filters">
+                <button onclick="setResFilter('all')" class="res-flt px-2.5 py-1 rounded-full bg-emerald-700 text-white cursor-pointer" data-f="all">All</button>
+                <button onclick="setResFilter('meta_ads')" class="res-flt px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 cursor-pointer" data-f="meta_ads">Meta Ads</button>
+                <button onclick="setResFilter('fb_search')" class="res-flt px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 cursor-pointer" data-f="fb_search">FB Search</button>
+                <button onclick="setResFilter('google_maps')" class="res-flt px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 cursor-pointer" data-f="google_maps">Google Maps</button>
+              </div>
+              <div class="flex gap-1.5">
+                <button onclick="importResearched('filtered', this)" class="px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-bold cursor-pointer">Import All / Filtered</button>
+                <button onclick="importResearched('selected', this)" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold cursor-pointer">Import Selected</button>
+              </div>
+            </div>
+            <div id="kw-res-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs"></div>
+          </div>
         </div>
       </div>
 
@@ -420,8 +429,16 @@ https://demo.ponnostack.shop
     <!-- SAVED KEYWORDS LIBRARY -->
     <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 class="text-sm font-extrabold text-slate-900">Saved Keywords Library (<span id="kw-lib-count">0</span>)</h2>
-        <button onclick="loadSelectedIntoHunter()" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold">
+        <div class="flex flex-wrap items-center gap-3">
+          <h2 class="text-sm font-extrabold text-slate-900">Saved Keywords Library (<span id="kw-lib-count">0</span>)</h2>
+          <div class="flex flex-wrap gap-1.5 text-[11px] font-bold" id="kw-lib-filters">
+            <button onclick="setLibFilter('all')" class="lib-flt px-2.5 py-1 rounded-full bg-emerald-700 text-white cursor-pointer" data-f="all">All</button>
+            <button onclick="setLibFilter('meta_ads')" class="lib-flt px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 cursor-pointer" data-f="meta_ads">Meta Ads</button>
+            <button onclick="setLibFilter('fb_search')" class="lib-flt px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 cursor-pointer" data-f="fb_search">FB Search</button>
+            <button onclick="setLibFilter('google_maps')" class="lib-flt px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 cursor-pointer" data-f="google_maps">Google Maps</button>
+          </div>
+        </div>
+        <button onclick="loadSelectedIntoHunter()" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold cursor-pointer">
           → Load Selected (up to 5) into AI Hunter
         </button>
       </div>
@@ -945,45 +962,123 @@ async function markCurrentLead(status, tpl = 'dm_with_link', btn = null) {
   } finally { if (btn) btn.disabled = false; }
 }
 
+let savedKeywordsAll = [];
+let libFilter = 'all';
+let researchedKeywords = [];
+let resFilter = 'all';
+
+function setLibFilter(f) {
+  libFilter = f;
+  document.querySelectorAll('.lib-flt').forEach(b => {
+    b.className = b.dataset.f === f
+      ? 'lib-flt px-2.5 py-1 rounded-full bg-emerald-700 text-white cursor-pointer'
+      : 'lib-flt px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 cursor-pointer';
+  });
+  renderKeywordsLib();
+}
+
+function renderKeywordsLib() {
+  const list = libFilter === 'all' ? savedKeywordsAll : savedKeywordsAll.filter(k => k.method_type === libFilter);
+  document.getElementById('kw-lib-count').textContent = list.length;
+  document.getElementById('kw-lib-grid').innerHTML = list.length ? list.map(k => `
+    <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200">
+      <label class="flex items-center gap-2 min-w-0 cursor-pointer">
+        <input type="checkbox" class="kw-lib-chk accent-emerald-700" value="${k.keyword}">
+        <span class="truncate font-semibold text-slate-800">${k.keyword}</span>
+      </label>
+      <div class="flex items-center gap-2 shrink-0">
+        <span class="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[10px] text-slate-500">${k.method_type}</span>
+        <button onclick="deleteKeyword(${k.id})" class="text-rose-600 hover:underline text-[11px] font-bold">×</button>
+      </div>
+    </div>`).join('') : '<div class="text-slate-400">No keywords in this tag.</div>';
+}
+
 async function loadKeywordsLib() {
   try {
     const r = await fetch(`${API}/leads/keywords`);
     const j = await r.json();
-    const list = j.data?.keywords || [];
-    document.getElementById('kw-lib-count').textContent = list.length;
-    document.getElementById('kw-lib-grid').innerHTML = list.length ? list.map(k => `
-      <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200">
-        <label class="flex items-center gap-2 min-w-0 cursor-pointer">
-          <input type="checkbox" class="kw-lib-chk accent-emerald-700" value="${k.keyword}">
-          <span class="truncate font-semibold text-slate-800">${k.keyword}</span>
-        </label>
-        <div class="flex items-center gap-2 shrink-0">
-          <span class="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[10px] text-slate-500">${k.method_type}</span>
-          <button onclick="deleteKeyword(${k.id})" class="text-rose-600 hover:underline text-[11px] font-bold">×</button>
-        </div>
-      </div>`).join('') : '<div class="text-slate-400">No keywords saved yet.</div>';
+    savedKeywordsAll = j.data?.keywords || [];
+    renderKeywordsLib();
   } catch (e) {}
+}
+
+function setResFilter(f) {
+  resFilter = f;
+  document.querySelectorAll('.res-flt').forEach(b => {
+    b.className = b.dataset.f === f
+      ? 'res-flt px-2.5 py-1 rounded-full bg-emerald-700 text-white cursor-pointer'
+      : 'res-flt px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 cursor-pointer';
+  });
+  renderResearched();
+}
+
+function renderResearched() {
+  const list = resFilter === 'all' ? researchedKeywords : researchedKeywords.filter(k => k.method_type === resFilter);
+  document.getElementById('kw-res-list').innerHTML = list.length ? list.map((k, idx) => `
+    <label class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+      <span class="flex items-center gap-2 min-w-0">
+        <input type="checkbox" class="kw-res-chk accent-emerald-700" data-idx="${idx}" data-kw="${k.keyword}" data-mt="${k.method_type}" checked>
+        <span class="truncate font-semibold text-slate-800">${k.keyword}</span>
+      </span>
+      <span class="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[10px] text-emerald-700 font-bold shrink-0">${k.method_type}</span>
+    </label>`).join('') : '<div class="text-slate-400">No researched keywords for this tag.</div>';
 }
 
 async function researchKeywordsAI(btn) {
   const topic = document.getElementById('kw-res-topic').value.trim();
-  const method_type = document.getElementById('kw-res-method').value;
   const st = document.getElementById('kw-res-status');
-  btn.disabled = true;
+  const box = document.getElementById('kw-res-box');
+  setBtnLoading(btn, true, 'Researching with Gemini...');
   st.classList.remove('hidden');
-  st.textContent = 'Queued Gemini AI keyword research... waiting for PonnoStack Agent (~5s)';
+  st.textContent = 'Gemini AI is researching tagged keywords across Meta Ads, FB Search & Google Maps...';
   try {
-    await fetch(`${API}/leads/keywords/research`, {
+    const r = await fetch(`${API}/leads/keywords/research`, {
       method: 'POST', headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({ topic, method_type })
+      body: JSON.stringify({ topic })
     });
-    setTimeout(async () => {
-      await loadKeywordsLib();
-      st.textContent = 'Gemini AI keywords researched & imported into Saved Keywords Library!';
-      toast('Gemini researched & imported keywords!');
-      btn.disabled = false;
-    }, 6500);
-  } catch (e) { btn.disabled = false; }
+    const j = await r.json();
+    const bid = j.data?.batch_id;
+    let tries = 0;
+    const iv = setInterval(async () => {
+      tries++;
+      const hr = await fetch(`${API}/leads/hunt-status`).then(x => x.json());
+      const job = hr.data?.job;
+      const readyEv = (job?.timeline || []).find(t => t.step === 'KEYWORDS_READY' && Array.isArray(t.keywords));
+      if (job && job.batch_id === bid && readyEv) {
+        clearInterval(iv);
+        researchedKeywords = readyEv.keywords;
+        st.textContent = `Found ${researchedKeywords.length} tagged keywords! Filter by tag below and click Import.`;
+        box.classList.remove('hidden');
+        setResFilter('all');
+        setBtnLoading(btn, false);
+        toast(`Researched ${researchedKeywords.length} tagged keywords!`);
+      } else if (tries >= 12) {
+        clearInterval(iv);
+        st.textContent = 'Research timed out. Please try again.';
+        setBtnLoading(btn, false);
+      }
+    }, 1500);
+  } catch (e) { setBtnLoading(btn, false); }
+}
+
+async function importResearched(mode, btn) {
+  let payload = [];
+  if (mode === 'filtered') {
+    payload = resFilter === 'all' ? researchedKeywords : researchedKeywords.filter(k => k.method_type === resFilter);
+  } else {
+    payload = Array.from(document.querySelectorAll('.kw-res-chk:checked')).map(c => ({ keyword: c.dataset.kw, method_type: c.dataset.mt }));
+  }
+  if (!payload.length) return toast('No keywords to import', 'err');
+  setBtnLoading(btn, true, 'Importing...');
+  try {
+    const r = await fetch(`${API}/leads/keywords/import`, {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ keywords: payload })
+    });
+    const j = await r.json();
+    toast(j.message || 'Imported!');
+    await loadKeywordsLib();
+  } finally { setBtnLoading(btn, false); }
 }
 
 async function saveManualKeywords(btn) {
