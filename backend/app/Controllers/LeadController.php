@@ -10,6 +10,35 @@ use App\Core\Env;
 
 class LeadController extends Controller
 {
+    private const DAILY_QUOTA = 50;
+
+    private function getBdtCycleInfo(\PDO $db): array
+    {
+        $tzBdt = new \DateTimeZone('Asia/Dhaka');
+        $tzUtc = new \DateTimeZone('UTC');
+        $nowBdt = new \DateTimeImmutable('now', $tzBdt);
+        $opDate = $nowBdt->modify('-3 hours')->format('Y-m-d');
+        $cycleStartBdt = new \DateTimeImmutable($opDate . ' 03:00:00', $tzBdt);
+        $cycleEndBdt = $cycleStartBdt->modify('+1 day');
+        $cycleStartUtc = $cycleStartBdt->setTimezone($tzUtc)->format('Y-m-d H:i:s');
+
+        $stmt = $db->prepare("SELECT COUNT(*) FROM `ai_lead_staging` WHERE `created_at` >= ?");
+        $stmt->execute([$cycleStartUtc]);
+        $fetchedToday = (int)$stmt->fetchColumn();
+        $remaining = max(0, self::DAILY_QUOTA - $fetchedToday);
+
+        return [
+            'cycle_date'       => $opDate,
+            'daily_quota'      => self::DAILY_QUOTA,
+            'daily_fetched'    => $fetchedToday,
+            'daily_remaining'  => $remaining,
+            'daily_locked'     => $fetchedToday >= self::DAILY_QUOTA,
+            'next_reset_bdt'   => $cycleEndBdt->format('d M Y, 03:00 AM BDT'),
+            'seconds_to_reset' => max(0, $cycleEndBdt->getTimestamp() - $nowBdt->getTimestamp()),
+            'cycle_start_utc'  => $cycleStartUtc,
+        ];
+    }
+
     private function getJsonBody(): array
     {
         $raw = file_get_contents('php://input');
@@ -72,6 +101,12 @@ class LeadController extends Controller
             return;
         }
 
+        $cycle = $this->getBdtCycleInfo($db);
+        if ($cycle['daily_locked']) {
+            $this->error("Daily 50-lead quota reached for {$cycle['cycle_date']}. Unlocks after 3:00 AM BDT ({$cycle['next_reset_bdt']}).", 429);
+            return;
+        }
+
         $keywords = array_values(array_filter(array_map('trim', (array)($body['keywords'] ?? []))));
         $keywords = array_slice($keywords, 0, 5);
         if (empty($keywords)) {
@@ -84,7 +119,8 @@ class LeadController extends Controller
         if (empty($sources)) {
             $sources = $allowedSources;
         }
-        $limit = max(1, min(100, (int)($body['limit'] ?? 50)));
+        $requestedLimit = max(1, min(self::DAILY_QUOTA, (int)($body['limit'] ?? self::DAILY_QUOTA)));
+        $limit = min($requestedLimit, $cycle['daily_remaining']);
         $batchId = 'batch_' . date('Ymd_His') . '_' . substr(bin2hex(random_bytes(3)), 0, 6);
 
         // Cancel any stale PENDING jobs
@@ -146,7 +182,8 @@ class LeadController extends Controller
             ];
         }
         $stagedCount = (int)$db->query("SELECT COUNT(*) FROM `ai_lead_staging` WHERE `status` = 'Staged'")->fetchColumn();
-        $this->success(['job' => $job, 'staged_count' => $stagedCount], 'Hunt status');
+        $cycle = $this->getBdtCycleInfo($db);
+        $this->success(['job' => $job, 'staged_count' => $stagedCount, 'cycle' => $cycle], 'Hunt status');
     }
 
     public function huntProgress(): void

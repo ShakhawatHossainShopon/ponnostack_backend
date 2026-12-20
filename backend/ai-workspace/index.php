@@ -106,24 +106,65 @@ $apiBase = '../api';
   <!-- Toast Container -->
   <div id="toast-box" class="fixed top-4 right-4 z-50 space-y-2"></div>
 
+  <!-- Live Top Sync Bar -->
+  <div class="mb-5 flex flex-wrap items-center justify-between gap-3 bg-white px-4 py-2.5 rounded-2xl border border-slate-200 shadow-xs text-xs">
+    <div class="flex items-center gap-2.5">
+      <span id="global-sync-spinner" class="w-3.5 h-3.5 border-2 border-emerald-600 border-t-transparent rounded-full spinner"></span>
+      <span id="global-sync-text" class="font-semibold text-slate-600">Syncing live status...</span>
+    </div>
+    <div class="flex flex-wrap items-center gap-3">
+      <span id="cycle-quota-pill" class="px-3 py-1 rounded-full font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200">
+        BDT Cycle: 0 / 50 Leads
+      </span>
+      <span id="cycle-reset-text" class="text-slate-500 font-medium">Resets daily at 3:00 AM BDT</span>
+      <button onclick="manualRefresh(this)" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold cursor-pointer">
+        <i data-lucide="refresh-cw" class="w-3 h-3"></i> Refresh
+      </button>
+    </div>
+  </div>
+
   <!-- TAB: OVERVIEW -->
   <section id="tab-overview" class="tab-pane active space-y-5">
     <div class="flex items-center justify-between">
       <div>
         <h1 class="text-xl font-extrabold text-slate-900">AI Workspace Overview</h1>
-        <p class="text-xs text-slate-500">PonnoStack Autonomous Lead Discovery & Messenger Outreach Portal</p>
+        <p class="text-xs text-slate-500">Daily 50-Lead BDT Cycle (Resets 3:00 AM BDT) · End-to-End F-Commerce Outreach</p>
       </div>
-      <button onclick="switchTab('playbook')" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-sm">
+      <button onclick="switchTab('playbook')" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-sm cursor-pointer">
         + Start AI Lead Hunt
       </button>
     </div>
 
+    <!-- Daily 4-Step End-to-End Flow -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <button onclick="switchTab('playbook')" class="text-left bg-white p-4 rounded-2xl border border-emerald-200 hover:border-emerald-400 shadow-xs transition cursor-pointer">
+        <div class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700">Step 1 · Fetch (50/Day)</div>
+        <div class="text-sm font-extrabold text-slate-900 mt-1">AI Lead Hunter</div>
+        <div id="flow-step1" class="text-xs text-slate-500 mt-1">0 / 50 fetched today</div>
+      </button>
+      <button onclick="switchTab('get_fb')" class="text-left bg-white p-4 rounded-2xl border border-amber-200 hover:border-amber-400 shadow-xs transition cursor-pointer">
+        <div class="text-[10px] font-extrabold uppercase tracking-wider text-amber-700">Step 2 · Review & Import</div>
+        <div class="text-sm font-extrabold text-slate-900 mt-1">Get FB Profile</div>
+        <div id="flow-step2" class="text-xs text-slate-500 mt-1">0 staged · 0 pending</div>
+      </button>
+      <button onclick="switchTab('quickly')" class="text-left bg-white p-4 rounded-2xl border border-blue-200 hover:border-blue-400 shadow-xs transition cursor-pointer">
+        <div class="text-[10px] font-extrabold uppercase tracking-wider text-blue-700">Step 3 · Outreach</div>
+        <div class="text-sm font-extrabold text-slate-900 mt-1">QuicklyTool Messenger</div>
+        <div id="flow-step3" class="text-xs text-slate-500 mt-1">0 sent today</div>
+      </button>
+      <button onclick="switchTab('analytics')" class="text-left bg-white p-4 rounded-2xl border border-indigo-200 hover:border-indigo-400 shadow-xs transition cursor-pointer">
+        <div class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-700">Step 4 · Goal & Track</div>
+        <div class="text-sm font-extrabold text-slate-900 mt-1">Analytics</div>
+        <div id="flow-step4" class="text-xs text-slate-500 mt-1">0 replied / interested</div>
+      </button>
+    </div>
+
     <div id="overview-kpis" class="grid grid-cols-2 md:grid-cols-5 gap-4">
-      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs"><div class="text-xs text-slate-500">Staged (Review)</div><div id="ov-staged" class="text-2xl font-extrabold text-amber-600 mt-1">0</div></div>
-      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs"><div class="text-xs text-slate-500">Pending Queue</div><div id="ov-pending" class="text-2xl font-extrabold text-emerald-700 mt-1">0</div></div>
-      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs"><div class="text-xs text-slate-500">Sent Today</div><div id="ov-today" class="text-2xl font-extrabold text-blue-600 mt-1">0</div></div>
-      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs"><div class="text-xs text-slate-500">Replied / Interested</div><div id="ov-replied" class="text-2xl font-extrabold text-indigo-600 mt-1">0</div></div>
-      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs"><div class="text-xs text-slate-500">Agent Status</div><div id="ov-agent" class="text-sm font-extrabold text-slate-700 mt-2">Checking...</div></div>
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs"><div class="text-xs text-slate-500">Staged (Review)</div><div id="ov-staged" class="text-2xl font-extrabold text-amber-600 mt-1"><span class="inline-block h-7 w-10 bg-slate-200 rounded animate-pulse"></span></div></div>
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs"><div class="text-xs text-slate-500">Pending Queue</div><div id="ov-pending" class="text-2xl font-extrabold text-emerald-700 mt-1"><span class="inline-block h-7 w-10 bg-slate-200 rounded animate-pulse"></span></div></div>
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs"><div class="text-xs text-slate-500">Sent Today</div><div id="ov-today" class="text-2xl font-extrabold text-blue-600 mt-1"><span class="inline-block h-7 w-10 bg-slate-200 rounded animate-pulse"></span></div></div>
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs"><div class="text-xs text-slate-500">Replied / Interested</div><div id="ov-replied" class="text-2xl font-extrabold text-indigo-600 mt-1"><span class="inline-block h-7 w-10 bg-slate-200 rounded animate-pulse"></span></div></div>
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs"><div class="text-xs text-slate-500">Agent Status</div><div id="ov-agent" class="text-sm font-extrabold text-slate-700 mt-2"><span class="inline-block h-5 w-24 bg-slate-200 rounded animate-pulse"></span></div></div>
     </div>
   </section>
 
@@ -143,6 +184,12 @@ $apiBase = '../api';
     <div>
       <h1 class="text-xl font-extrabold text-slate-900">Playbook & AI Lead Generator</h1>
       <p class="text-xs text-slate-500">Section 1: Outreach Templates · Section 2: 5-Keyword AI Lead Hunter (BD Facebook Pages with NO Website)</p>
+    </div>
+
+    <!-- Daily 3AM BDT Cycle Lock Banner -->
+    <div id="hunter-cycle-banner" class="hidden px-4 py-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex flex-wrap items-center justify-between gap-2">
+      <span class="font-bold">🔒 Daily 50-Lead Quota Reached! Locked for today's BDT cycle.</span>
+      <span id="hunter-unlock-time" class="font-semibold">Unlocks after 3:00 AM BDT</span>
     </div>
 
     <!-- SECTION 2: AI GENERATE LEADS -->
@@ -413,10 +460,11 @@ https://demo.ponnostack.shop
               <th class="p-3">Keyword</th>
               <th class="p-3">Source</th>
               <th class="p-3">AI Reason (No Website)</th>
+              <th class="p-3 text-right">Quick Action</th>
             </tr>
           </thead>
           <tbody id="staged-tbody" class="divide-y divide-slate-100">
-            <tr><td colspan="5" class="p-6 text-center text-slate-400">Loading staged leads...</td></tr>
+            <tr><td colspan="6" class="p-4"><div class="animate-pulse space-y-2"><div class="h-4 bg-slate-200 rounded w-3/4"></div><div class="h-4 bg-slate-200 rounded w-1/2"></div></div></td></tr>
           </tbody>
         </table>
       </div>
@@ -530,13 +578,35 @@ function switchTab(name) {
   if (history.replaceState) history.replaceState(null, '', '#' + name);
 }
 
+function setBtnLoading(btn, loading, loadingLabel = 'Working...') {
+  if (!btn) return;
+  if (loading) {
+    btn.dataset.origHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.classList.add('opacity-70', 'cursor-not-allowed');
+    btn.innerHTML = `<span class="inline-block w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full spinner"></span> <span>${loadingLabel}</span>`;
+  } else {
+    btn.disabled = false;
+    btn.classList.remove('opacity-70', 'cursor-not-allowed');
+    if (btn.dataset.origHtml) btn.innerHTML = btn.dataset.origHtml;
+  }
+}
+
+async function manualRefresh(btn) {
+  setBtnLoading(btn, true, 'Syncing...');
+  try {
+    await Promise.all([pollHuntStatus(), loadData(), loadKeywordsLib()]);
+    toast('Status & data synced');
+  } finally { setBtnLoading(btn, false); }
+}
+
 function copyTpl(id) {
   const txt = document.getElementById(id)?.textContent || '';
   navigator.clipboard.writeText(txt).then(() => toast('Template copied!'));
 }
 
 async function shuffleKeywords(btn) {
-  btn.disabled = true;
+  setBtnLoading(btn, true, 'Loading...');
   try {
     const r = await fetch(`${API}/leads/keywords/shuffle`);
     const j = await r.json();
@@ -545,7 +615,7 @@ async function shuffleKeywords(btn) {
       if (kws[i]) document.getElementById(`kw-${i+1}`).value = kws[i];
     }
     toast('Loaded 5 keywords from database');
-  } finally { btn.disabled = false; }
+  } finally { setBtnLoading(btn, false); }
 }
 
 async function startHunt(btn) {
@@ -557,7 +627,7 @@ async function startHunt(btn) {
   if (document.getElementById('src-maps').checked) sources.push('google_maps');
   const limit = parseInt(document.getElementById('hunt-limit').value || '50', 10);
 
-  btn.disabled = true;
+  setBtnLoading(btn, true, 'Starting Hunt...');
   try {
     const r = await fetch(`${API}/leads/hunt-request`, {
       method: 'POST', headers: {'Content-Type': 'application/json'},
@@ -566,27 +636,65 @@ async function startHunt(btn) {
     const j = await r.json();
     if (!j.success) return toast(j.message || 'Failed to queue hunt', 'err');
     toast('Hunt queued for AI Agent!');
-    pollHuntStatus();
-  } finally { btn.disabled = false; }
+    await pollHuntStatus();
+  } finally { setBtnLoading(btn, false); }
 }
 
 async function stopHunt(btn) {
-  btn.disabled = true;
+  setBtnLoading(btn, true, 'Stopping...');
   try {
     await fetch(`${API}/leads/hunt-request`, {
       method: 'POST', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({ action: 'stop' })
     });
-    toast('Stop signal sent');
-    pollHuntStatus();
-  } finally { btn.disabled = false; }
+    toast('Stop signal sent to Agent');
+    await pollHuntStatus();
+  } finally { setBtnLoading(btn, false); }
 }
 
 async function pollHuntStatus() {
+  const syncSpin = document.getElementById('global-sync-spinner');
+  const syncTxt = document.getElementById('global-sync-text');
+  if (syncSpin) syncSpin.classList.remove('hidden');
+  if (syncTxt) syncTxt.textContent = 'Updating live status...';
   try {
     const r = await fetch(`${API}/leads/hunt-status`);
     const j = await r.json();
+    const cycle = j.data?.cycle || {};
     const job = j.data?.job;
+
+    // Update 3AM BDT Cycle Banner & Quota Pill
+    const fetchedToday = cycle.daily_fetched ?? 0;
+    const quota = cycle.daily_quota ?? 50;
+    const locked = !!cycle.daily_locked;
+    const pill = document.getElementById('cycle-quota-pill');
+    const resetEl = document.getElementById('cycle-reset-text');
+    const banner = document.getElementById('hunter-cycle-banner');
+    const startBtn = document.getElementById('btn-start-hunt');
+    if (pill) {
+      pill.textContent = locked ? `BDT Cycle: ${fetchedToday}/${quota} (LOCKED)` : `BDT Cycle: ${fetchedToday} / ${quota} Leads`;
+      pill.className = locked
+        ? 'px-3 py-1 rounded-full font-extrabold bg-amber-100 text-amber-900 border border-amber-300'
+        : 'px-3 py-1 rounded-full font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200';
+    }
+    if (resetEl && cycle.next_reset_bdt) {
+      const hrs = Math.floor((cycle.seconds_to_reset || 0) / 3600);
+      const mins = Math.floor(((cycle.seconds_to_reset || 0) % 3600) / 60);
+      resetEl.textContent = `Resets 3:00 AM BDT (in ${hrs}h ${mins}m)`;
+    }
+    if (banner) banner.classList.toggle('hidden', !locked);
+    if (document.getElementById('hunter-unlock-time') && cycle.next_reset_bdt) {
+      document.getElementById('hunter-unlock-time').textContent = `Next unlock: ${cycle.next_reset_bdt}`;
+    }
+    if (document.getElementById('flow-step1')) {
+      document.getElementById('flow-step1').textContent = locked ? `${fetchedToday}/${quota} (Locked until 3AM)` : `${fetchedToday} / ${quota} fetched today`;
+    }
+    if (startBtn && !startBtn.dataset.origHtml) {
+      startBtn.disabled = locked;
+      startBtn.classList.toggle('opacity-50', locked);
+      startBtn.classList.toggle('cursor-not-allowed', locked);
+    }
+
     if (!job) return;
     const isActive = ['PENDING', 'RUNNING', 'HUNTING', 'VERIFYING', 'STAGING'].includes(job.status);
     document.getElementById('hunt-spinner').classList.toggle('hidden', !isActive);
@@ -622,7 +730,10 @@ async function pollHuntStatus() {
     if (job.timeline && job.timeline.length) {
       tl.innerHTML = job.timeline.map(t => `<div class="flex items-center gap-2 bg-white px-3 py-1.5 rounded-lg border border-slate-100"><span class="font-mono text-[10px] text-slate-400">${t.time_bdt || ''}</span><span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-bold text-[10px]">${t.step || ''}</span><span class="truncate">${t.detail || ''}</span></div>`).join('');
     }
-  } catch (e) {}
+  } catch (e) {} finally {
+    if (syncSpin) syncSpin.classList.add('hidden');
+    if (syncTxt) syncTxt.textContent = 'Live synced · ' + new Date().toLocaleTimeString();
+  }
 }
 
 async function loadData() {
@@ -646,8 +757,11 @@ async function loadData() {
     document.getElementById('ov-pending').textContent = kpi.pending || 0;
     document.getElementById('ov-today').textContent = kpi.today_sent || 0;
     document.getElementById('ov-replied').textContent = (kpi.replied || 0) + (kpi.interested || 0);
+    if (document.getElementById('flow-step2')) document.getElementById('flow-step2').textContent = `${kpi.staged || 0} staged · ${kpi.pending || 0} pending`;
+    if (document.getElementById('flow-step3')) document.getElementById('flow-step3').textContent = `${kpi.today_sent || 0} sent today`;
+    if (document.getElementById('flow-step4')) document.getElementById('flow-step4').textContent = `${(kpi.replied || 0) + (kpi.interested || 0)} replied / interested`;
     const vps = vpsRes.data || {};
-    document.getElementById('ov-agent').textContent = vps.is_online ? `ONLINE (v${vps.agent_version || '1.1.0'})` : 'OFFLINE';
+    document.getElementById('ov-agent').textContent = vps.is_online ? `ONLINE (v${vps.agent_version || '1.1.1'})` : 'OFFLINE';
 
     // VPS Card
     const ai = vps.agent?.ai_status || {};
@@ -667,7 +781,11 @@ async function loadData() {
         <td class="p-3"><span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-semibold">${s.keyword_matched || ''}</span></td>
         <td class="p-3"><span class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 font-bold">${s.source}</span></td>
         <td class="p-3 text-slate-600">${s.ai_reason || ''}</td>
-      </tr>`).join('') : `<tr><td colspan="5" class="p-6 text-center text-slate-400">No staged leads waiting for review. Run an AI Hunt in Playbook!</td></tr>`;
+        <td class="p-3 text-right whitespace-nowrap space-x-1">
+          <button onclick="quickStageAction('import_selected', ${s.id}, this)" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold cursor-pointer">Import</button>
+          <button onclick="quickStageAction('reject_selected', ${s.id}, this)" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold cursor-pointer">Reject</button>
+        </td>
+      </tr>`).join('') : `<tr><td colspan="6" class="p-6 text-center text-slate-400">No staged leads waiting for review. Run an AI Hunt in Playbook!</td></tr>`;
 
     // Pending table
     const pBody = document.getElementById('pending-tbody');
@@ -703,12 +821,25 @@ function toggleAllStaged(master) {
   document.querySelectorAll('.staged-chk').forEach(c => c.checked = master.checked);
 }
 
+async function quickStageAction(action, id, btn) {
+  setBtnLoading(btn, true, '...');
+  try {
+    const r = await fetch(`${API}/leads/import`, {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ action, ids: [id] })
+    });
+    const j = await r.json();
+    toast(j.message || 'Done');
+    await loadData();
+  } finally { setBtnLoading(btn, false); }
+}
+
 async function importStaged(action, btn) {
   const ids = Array.from(document.querySelectorAll('.staged-chk:checked')).map(c => parseInt(c.value, 10));
   if ((action === 'import_selected' || action === 'reject_selected') && !ids.length) {
     return toast('Select at least 1 lead first', 'err');
   }
-  btn.disabled = true;
+  setBtnLoading(btn, true, 'Processing...');
   try {
     const r = await fetch(`${API}/leads/import`, {
       method: 'POST', headers: {'Content-Type': 'application/json'},
@@ -716,8 +847,8 @@ async function importStaged(action, btn) {
     });
     const j = await r.json();
     toast(j.message || 'Done');
-    loadData();
-  } finally { btn.disabled = false; }
+    await loadData();
+  } finally { setBtnLoading(btn, false); }
 }
 
 async function saveManualLinks(btn) {
