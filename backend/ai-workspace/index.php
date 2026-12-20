@@ -228,7 +228,7 @@ $apiBase = '../api';
           </div>
           <div>
             <label class="block text-[11px] font-bold text-slate-500 mb-1">Lead Limit</label>
-            <input id="hunt-limit" type="number" min="5" max="100" value="50" class="w-24 px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold outline-none">
+            <input id="hunt-limit" type="number" min="5" max="100" value="20" class="w-24 px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold outline-none">
           </div>
         </div>
 
@@ -259,11 +259,11 @@ $apiBase = '../api';
             <span id="hunt-step-text" class="text-xs font-semibold text-slate-700">Ready to start</span>
           </div>
           <div class="text-xs text-slate-500 flex flex-wrap items-center gap-2">
-            <span>Found <strong id="hunt-found" class="text-emerald-700">0</strong> / <span id="hunt-target">50</span></span>
+            <span>Found <strong id="hunt-found" class="text-emerald-700">0</strong> / <span id="hunt-target">20</span></span>
             <span>· Has Website: <strong id="hunt-skip-web" class="text-amber-700">0</strong></span>
             <span>· Invalid: <strong id="hunt-skip-inv" class="text-slate-600">0</strong></span>
             <span class="px-2 py-0.5 rounded-lg bg-white border border-slate-200 font-bold text-slate-700" id="hunt-elapsed">⏱️ Passed: 0s</span>
-            <span class="px-2 py-0.5 rounded-lg bg-white border border-slate-200 font-bold text-emerald-700" id="hunt-eta">⏳ Est: ~12m for 50</span>
+            <span class="px-2 py-0.5 rounded-lg bg-white border border-slate-200 font-bold text-emerald-700" id="hunt-eta">⏳ Est: ~5m for 20</span>
           </div>
         </div>
         <div class="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
@@ -716,7 +716,7 @@ async function startHunt(btn) {
   if (document.getElementById('src-meta').checked) sources.push('meta_ads');
   if (document.getElementById('src-fb').checked) sources.push('fb_search');
   if (document.getElementById('src-maps').checked) sources.push('google_maps');
-  const limit = parseInt(document.getElementById('hunt-limit').value || '50', 10);
+  const limit = parseInt(document.getElementById('hunt-limit').value || '20', 10);
 
   setBtnLoading(btn, true, 'Starting Hunt...');
   try {
@@ -774,12 +774,12 @@ function resetHuntPanelUI(locked = false) {
   document.getElementById('hunt-state-pill').textContent = locked ? 'CYCLE OVER' : 'IDLE';
   document.getElementById('hunt-step-text').textContent = locked ? 'Daily 50/50 cycle complete (unlocks 3:00 AM BDT)' : 'Ready to start';
   document.getElementById('hunt-found').textContent = '0';
-  document.getElementById('hunt-target').textContent = '50';
+  document.getElementById('hunt-target').textContent = document.getElementById('hunt-limit')?.value || '20';
   document.getElementById('hunt-skip-web').textContent = '0';
   document.getElementById('hunt-skip-inv').textContent = '0';
   const elEl = document.getElementById('hunt-elapsed');
   if (elEl) elEl.textContent = '⏱️ Passed: 0s';
-  document.getElementById('hunt-eta').textContent = locked ? 'Cycle Over' : '⏳ Est: ~12m for 50';
+  document.getElementById('hunt-eta').textContent = locked ? 'Cycle Over' : '⏳ Est: ~5m for 20';
   document.getElementById('hunt-progress-bar').style.width = '0%';
   document.getElementById('hunt-timeline').innerHTML = '<div class="text-slate-400 italic">No timeline events yet.</div>';
   [1,2,3,4,5].forEach(n => {
