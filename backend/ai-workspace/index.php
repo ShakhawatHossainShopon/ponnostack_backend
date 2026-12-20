@@ -257,11 +257,12 @@ $apiBase = '../api';
             <span id="hunt-state-pill" class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-slate-200 text-slate-700">IDLE</span>
             <span id="hunt-step-text" class="text-xs font-semibold text-slate-700">Ready to start</span>
           </div>
-          <div class="text-xs text-slate-500">
-            Found <strong id="hunt-found" class="text-emerald-700">0</strong> / <span id="hunt-target">50</span> Qualified
-            · Has Website: <strong id="hunt-skip-web" class="text-amber-700">0</strong>
-            · Invalid: <strong id="hunt-skip-inv" class="text-slate-600">0</strong>
-            · <span id="hunt-eta" class="font-bold text-slate-700">ETA: ~10–12m for 50</span>
+          <div class="text-xs text-slate-500 flex flex-wrap items-center gap-2">
+            <span>Found <strong id="hunt-found" class="text-emerald-700">0</strong> / <span id="hunt-target">50</span></span>
+            <span>· Has Website: <strong id="hunt-skip-web" class="text-amber-700">0</strong></span>
+            <span>· Invalid: <strong id="hunt-skip-inv" class="text-slate-600">0</strong></span>
+            <span class="px-2 py-0.5 rounded-lg bg-white border border-slate-200 font-bold text-slate-700" id="hunt-elapsed">⏱️ Passed: 0s</span>
+            <span class="px-2 py-0.5 rounded-lg bg-white border border-slate-200 font-bold text-emerald-700" id="hunt-eta">⏳ Est: ~12m for 50</span>
           </div>
         </div>
         <div class="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
@@ -657,7 +658,34 @@ async function startHunt(btn) {
   } finally { setBtnLoading(btn, false); }
 }
 
+let huntLiveTimer = null;
+let liveJobState = { active: false, startMs: 0, found: 0, target: 50 };
+
+function fmtDuration(sec) {
+  const s = Math.max(0, Math.floor(sec));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return m > 0 ? `${m}m ${String(r).padStart(2, '0')}s` : `${r}s`;
+}
+
+function tickHuntClock() {
+  if (!liveJobState.active) return;
+  const passed = Math.max(0, Math.floor((Date.now() - liveJobState.startMs) / 1000));
+  const elEl = document.getElementById('hunt-elapsed');
+  const etaEl = document.getElementById('hunt-eta');
+  if (elEl) elEl.textContent = `⏱️ Passed: ${fmtDuration(passed)}`;
+  const rem = Math.max(0, liveJobState.target - liveJobState.found);
+  const pace = liveJobState.found > 0 ? Math.max(6, passed / liveJobState.found) : 16;
+  const etaSec = Math.max(0, Math.round(rem * pace) - (liveJobState.found === 0 ? (passed % 16) : 0));
+  if (etaEl) {
+    etaEl.textContent = liveJobState.found > 0
+      ? `⏳ Est: ~${fmtDuration(etaSec)} (${pace.toFixed(1)}s/lead)`
+      : `⏳ Est: ~${fmtDuration(Math.max(30, rem * 16 - passed))}`;
+  }
+}
+
 function resetHuntPanelUI(locked = false) {
+  liveJobState = { active: false, startMs: 0, found: 0, target: 50 };
   const startBtn = document.getElementById('btn-start-hunt');
   const stopBtn = document.getElementById('btn-stop-hunt');
   if (startBtn) {
@@ -676,7 +704,9 @@ function resetHuntPanelUI(locked = false) {
   document.getElementById('hunt-target').textContent = '50';
   document.getElementById('hunt-skip-web').textContent = '0';
   document.getElementById('hunt-skip-inv').textContent = '0';
-  document.getElementById('hunt-eta').textContent = locked ? 'Cycle Over' : 'ETA: ~10–12m for 50';
+  const elEl = document.getElementById('hunt-elapsed');
+  if (elEl) elEl.textContent = '⏱️ Passed: 0s';
+  document.getElementById('hunt-eta').textContent = locked ? 'Cycle Over' : '⏳ Est: ~12m for 50';
   document.getElementById('hunt-progress-bar').style.width = '0%';
   document.getElementById('hunt-timeline').innerHTML = '<div class="text-slate-400 italic">No timeline events yet.</div>';
   [1,2,3,4,5].forEach(n => {
@@ -771,11 +801,20 @@ async function pollHuntStatus() {
         el.className = 'px-2 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-400';
       }
     });
-    const rem = Math.max(0, (job.target_limit || 50) - (job.found_count || 0));
-    const etaSec = isActive ? rem * 14 : 0;
-    const etaMin = Math.floor(etaSec / 60);
-    const etaRem = etaSec % 60;
-    document.getElementById('hunt-eta').textContent = isActive ? `ETA: ~${etaMin}m ${etaRem}s` : (job.status === 'COMPLETED' ? 'Completed!' : 'ETA: ~10–12m for 50');
+    const elapsedSec = job.elapsed_sec || 0;
+    liveJobState = {
+      active: isActive,
+      startMs: Date.now() - (elapsedSec * 1000),
+      found: job.found_count || 0,
+      target: job.target_limit || 50,
+    };
+    if (isActive) {
+      tickHuntClock();
+    } else {
+      const elEl = document.getElementById('hunt-elapsed');
+      if (elEl) elEl.textContent = `⏱️ Passed: ${fmtDuration(elapsedSec)}`;
+      document.getElementById('hunt-eta').textContent = job.status === 'COMPLETED' ? '✅ Completed!' : 'Stopped';
+    }
 
     document.getElementById('hunt-state-pill').textContent = job.status;
     document.getElementById('hunt-step-text').textContent = `${job.current_keyword || ''} · ${job.current_source || ''} — ${job.current_step || ''}`;
@@ -1135,6 +1174,7 @@ loadKeywordsLib();
 pollHuntStatus();
 setInterval(pollHuntStatus, 4000);
 setInterval(loadData, 10000);
+setInterval(tickHuntClock, 1000);
 </script>
 </body>
 </html>

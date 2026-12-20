@@ -1,8 +1,9 @@
-# Ponnostack Backend (`v2.1.6`)
+# Ponnostack Backend (`v2.1.7`)
 
 Multi-tenant SaaS & e-commerce backend (`backend/`) with Pure Light Mode Admin Portal (`backend/admin/`), Dedicated AI Workspace (`backend/ai-workspace/`), and Personal VPS Bridge (`/api/vps/sync`, `/api/vps/status`, `index.php?page=vps_status`).
 
 ## Release Log
+- **`v2.1.7`**: Live 1-second ticking `Time Passed` (`elapsed_sec` from DB) and dynamic pace-based `Est. Remaining (ETA)` in AI Lead Hunter.
 - **`v2.1.6`**: Added explicit Daily Lead Generation status pill (`Not Generated Yet · Can Generate` vs `Generated 50/50 · Cannot Generate`) in the top status bar.
 - **`v2.1.5`**: Stop Hunt now wipes all hunt job history & resets the UI immediately to a clean `IDLE` state (`resetHuntPanelUI`) with zero leftover Stop/Finish messages.
 - **`v2.1.4`**: Removed upfront `Target Method` input from Gemini Keyword Research; returns tagged keywords across `meta_ads`/`fb_search`/`google_maps` with live tag filter pills & bulk/selective Import.

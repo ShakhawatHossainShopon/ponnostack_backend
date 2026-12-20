@@ -168,7 +168,7 @@ class LeadController extends Controller
     public function huntStatus(): void
     {
         $db = Database::getConnection();
-        $row = $db->query("SELECT * FROM `lead_hunt_jobs` ORDER BY `id` DESC LIMIT 1")->fetch();
+        $row = $db->query("SELECT *, GREATEST(0, TIMESTAMPDIFF(SECOND, `created_at`, UTC_TIMESTAMP())) AS `elapsed_sec` FROM `lead_hunt_jobs` ORDER BY `id` DESC LIMIT 1")->fetch();
         $job = null;
         if ($row) {
             $job = [
@@ -184,6 +184,7 @@ class LeadController extends Controller
                 'current_keyword'     => $row['current_keyword'],
                 'current_source'      => $row['current_source'],
                 'current_step'        => $row['current_step'],
+                'elapsed_sec'         => (int)($row['elapsed_sec'] ?? 0),
                 'timeline'            => json_decode((string)$row['timeline_json'], true) ?: [],
                 'updated_at'          => $row['updated_at'],
             ];
