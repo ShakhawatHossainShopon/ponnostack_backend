@@ -559,4 +559,28 @@ class LeadController extends Controller
         $db->prepare("DELETE FROM `leads` WHERE `id` = ?")->execute([$id]);
         $this->success(['deleted' => $id], 'Lead deleted');
     }
+
+    public function knownUrls(): void
+    {
+        $db = Database::getConnection();
+        $u1 = $db->query("SELECT `clean_url` FROM `leads`")->fetchAll(\PDO::FETCH_COLUMN) ?: [];
+        $u2 = $db->query("SELECT `clean_url` FROM `ai_lead_staging`")->fetchAll(\PDO::FETCH_COLUMN) ?: [];
+        $all = array_values(array_unique(array_merge($u1, $u2)));
+        $this->success(['urls' => $all, 'count' => count($all)], 'Known URLs');
+    }
+
+    public function resetAll(): void
+    {
+        $db = Database::getConnection();
+        $db->exec("DELETE FROM `leads`");
+        $db->exec("DELETE FROM `ai_lead_staging`");
+        $db->exec("DELETE FROM `outreach_logs`");
+        $db->exec("DELETE FROM `lead_hunt_jobs`");
+        $this->success([
+            'leads'           => 0,
+            'ai_lead_staging' => 0,
+            'outreach_logs'   => 0,
+            'lead_hunt_jobs'  => 0,
+        ], 'Lead database reset cleanly (keywords preserved)');
+    }
 }

@@ -1,8 +1,9 @@
-# Ponnostack Backend (`v2.1.1`)
+# Ponnostack Backend (`v2.1.2`)
 
 Multi-tenant SaaS & e-commerce backend (`backend/`) with Pure Light Mode Admin Portal (`backend/admin/`), Dedicated AI Workspace (`backend/ai-workspace/`), and Personal VPS Bridge (`/api/vps/sync`, `/api/vps/status`, `index.php?page=vps_status`).
 
 ## Release Log
+- **`v2.1.2`**: Added `GET /api/leads/known-urls` (cross-run deduplication) and `POST /api/leads/reset` (clean lead/staging/logs reset preserving keywords).
 - **`v2.1.1`**: Added 3:00 AM BDT Daily 50-Lead Cycle Lock & Countdown (`LeadController::getBdtCycleInfo`), live Top Sync Loader bar, 4-Step End-to-End Flow cards, Skeleton Loaders, Button Spinners, and 1-Click Staged Row Import/Reject in AI Workspace.
 - **`v2.1.0`**: Integrated full PonnoStackLead workflow into Dedicated AI Workspace (`backend/ai-workspace/index.php`), `Migration::run()` tables (`leads`, `outreach_logs`, `keywords`, `ai_lead_staging`, `lead_hunt_jobs`), and `LeadController` + `Routes/leads.php` (5-keyword Playbook AI Hunt, Staging Review & Import, QuicklyTool 1-Click Messenger, and Analytics).
 - **`v2.0.2`**: Added AI Brain (Gemini) live status badge & card in `admin/pages/vps_status.php` reading `agent.ai_status`.
