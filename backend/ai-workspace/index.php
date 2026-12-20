@@ -1089,8 +1089,23 @@ async function markCurrentLead(status, tpl = 'dm_with_link', btn = null) {
 
 let savedKeywordsAll = [];
 let libFilter = 'all';
+const selectedLibKeywords = new Set();
 let researchedKeywords = [];
 let resFilter = 'all';
+const selectedResKeywords = new Set();
+
+function toggleLibKw(cb) {
+  if (cb.checked) selectedLibKeywords.add(cb.value);
+  else selectedLibKeywords.delete(cb.value);
+  const cntEl = document.getElementById('kw-lib-sel-cnt');
+  if (cntEl) cntEl.textContent = selectedLibKeywords.size;
+}
+
+function toggleResKw(cb) {
+  const key = `${cb.dataset.mt}|${cb.dataset.kw}`;
+  if (cb.checked) selectedResKeywords.add(key);
+  else selectedResKeywords.delete(key);
+}
 
 function setLibFilter(f) {
   libFilter = f;
@@ -1105,17 +1120,20 @@ function setLibFilter(f) {
 function renderKeywordsLib() {
   const list = libFilter === 'all' ? savedKeywordsAll : savedKeywordsAll.filter(k => k.method_type === libFilter);
   document.getElementById('kw-lib-count').textContent = list.length;
-  document.getElementById('kw-lib-grid').innerHTML = list.length ? list.map(k => `
+  document.getElementById('kw-lib-grid').innerHTML = list.length ? list.map(k => {
+    const isChk = selectedLibKeywords.has(k.keyword) ? 'checked' : '';
+    return `
     <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200">
       <label class="flex items-center gap-2 min-w-0 cursor-pointer">
-        <input type="checkbox" class="kw-lib-chk accent-emerald-700" value="${k.keyword}">
+        <input type="checkbox" class="kw-lib-chk accent-emerald-700" value="${k.keyword}" ${isChk} onchange="toggleLibKw(this)">
         <span class="truncate font-semibold text-slate-800">${k.keyword}</span>
       </label>
       <div class="flex items-center gap-2 shrink-0">
         <span class="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[10px] text-slate-500">${k.method_type}</span>
         <button onclick="deleteKeyword(${k.id})" class="text-rose-600 hover:underline text-[11px] font-bold">×</button>
       </div>
-    </div>`).join('') : '<div class="text-slate-400">No keywords in this tag.</div>';
+    </div>`;
+  }).join('') : '<div class="text-slate-400">No keywords in this tag.</div>';
 }
 
 async function loadKeywordsLib() {
@@ -1139,14 +1157,18 @@ function setResFilter(f) {
 
 function renderResearched() {
   const list = resFilter === 'all' ? researchedKeywords : researchedKeywords.filter(k => k.method_type === resFilter);
-  document.getElementById('kw-res-list').innerHTML = list.length ? list.map((k, idx) => `
+  document.getElementById('kw-res-list').innerHTML = list.length ? list.map((k, idx) => {
+    const key = `${k.method_type}|${k.keyword}`;
+    const isChk = selectedResKeywords.has(key) ? 'checked' : '';
+    return `
     <label class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
       <span class="flex items-center gap-2 min-w-0">
-        <input type="checkbox" class="kw-res-chk accent-emerald-700" data-idx="${idx}" data-kw="${k.keyword}" data-mt="${k.method_type}" checked>
+        <input type="checkbox" class="kw-res-chk accent-emerald-700" data-idx="${idx}" data-kw="${k.keyword}" data-mt="${k.method_type}" ${isChk} onchange="toggleResKw(this)">
         <span class="truncate font-semibold text-slate-800">${k.keyword}</span>
       </span>
       <span class="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[10px] text-emerald-700 font-bold shrink-0">${k.method_type}</span>
-    </label>`).join('') : '<div class="text-slate-400">No researched keywords for this tag.</div>';
+    </label>`;
+  }).join('') : '<div class="text-slate-400">No researched keywords for this tag.</div>';
 }
 
 async function researchKeywordsAI(btn) {
@@ -1172,6 +1194,8 @@ async function researchKeywordsAI(btn) {
       if (job && job.batch_id === bid && readyEv) {
         clearInterval(iv);
         researchedKeywords = readyEv.keywords;
+        selectedResKeywords.clear();
+        researchedKeywords.forEach(k => selectedResKeywords.add(`${k.method_type}|${k.keyword}`));
         st.textContent = `Found ${researchedKeywords.length} tagged keywords! Filter by tag below and click Import.`;
         box.classList.remove('hidden');
         setResFilter('all');
@@ -1191,7 +1215,10 @@ async function importResearched(mode, btn) {
   if (mode === 'filtered') {
     payload = resFilter === 'all' ? researchedKeywords : researchedKeywords.filter(k => k.method_type === resFilter);
   } else {
-    payload = Array.from(document.querySelectorAll('.kw-res-chk:checked')).map(c => ({ keyword: c.dataset.kw, method_type: c.dataset.mt }));
+    payload = Array.from(selectedResKeywords).map(s => {
+      const idx = s.indexOf('|');
+      return { method_type: s.slice(0, idx), keyword: s.slice(idx + 1) };
+    });
   }
   if (!payload.length) return toast('No keywords to import', 'err');
   setBtnLoading(btn, true, 'Importing...');
@@ -1229,7 +1256,7 @@ async function deleteKeyword(id) {
 }
 
 function loadSelectedIntoHunter() {
-  const picked = Array.from(document.querySelectorAll('.kw-lib-chk:checked')).map(c => c.value).slice(0, 5);
+  const picked = Array.from(selectedLibKeywords).slice(0, 5);
   if (!picked.length) return toast('Select 1–5 keywords first', 'err');
   for (let i = 0; i < 5; i++) {
     document.getElementById(`kw-${i+1}`).value = picked[i] || '';
