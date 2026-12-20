@@ -657,14 +657,43 @@ async function startHunt(btn) {
   } finally { setBtnLoading(btn, false); }
 }
 
+function resetHuntPanelUI(locked = false) {
+  const startBtn = document.getElementById('btn-start-hunt');
+  const stopBtn = document.getElementById('btn-stop-hunt');
+  if (startBtn) {
+    startBtn.classList.remove('hidden');
+    if (!startBtn.dataset.origHtml) {
+      startBtn.disabled = locked;
+      startBtn.classList.toggle('opacity-50', locked);
+      startBtn.classList.toggle('cursor-not-allowed', locked);
+    }
+  }
+  if (stopBtn) stopBtn.classList.add('hidden');
+  document.getElementById('hunt-spinner').classList.add('hidden');
+  document.getElementById('hunt-state-pill').textContent = locked ? 'CYCLE OVER' : 'IDLE';
+  document.getElementById('hunt-step-text').textContent = locked ? 'Daily 50/50 cycle complete (unlocks 3:00 AM BDT)' : 'Ready to start';
+  document.getElementById('hunt-found').textContent = '0';
+  document.getElementById('hunt-target').textContent = '50';
+  document.getElementById('hunt-skip-web').textContent = '0';
+  document.getElementById('hunt-skip-inv').textContent = '0';
+  document.getElementById('hunt-eta').textContent = locked ? 'Cycle Over' : 'ETA: ~10–12m for 50';
+  document.getElementById('hunt-progress-bar').style.width = '0%';
+  document.getElementById('hunt-timeline').innerHTML = '<div class="text-slate-400 italic">No timeline events yet.</div>';
+  [1,2,3,4,5].forEach(n => {
+    const el = document.getElementById(`step-pill-${n}`);
+    if (el) el.className = 'px-2 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-400';
+  });
+}
+
 async function stopHunt(btn) {
-  setBtnLoading(btn, true, 'Stopping & Clearing...');
+  setBtnLoading(btn, true, 'Clearing...');
   try {
     await fetch(`${API}/leads/hunt-request`, {
       method: 'POST', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({ action: 'stop' })
     });
-    toast('Hunt stopped & partial batch cleared');
+    resetHuntPanelUI(false);
+    toast('Stopped & cleared cleanly — ready for a fresh hunt!');
     await Promise.all([pollHuntStatus(), loadData()]);
   } finally { setBtnLoading(btn, false); }
 }
@@ -706,34 +735,12 @@ async function pollHuntStatus() {
     if (document.getElementById('flow-step1')) {
       document.getElementById('flow-step1').textContent = locked ? `${fetchedToday}/${quota} (Locked until 3AM)` : `${fetchedToday} / ${quota} fetched today`;
     }
-    const stopBtn = document.getElementById('btn-stop-hunt');
     if (!job) {
-      if (startBtn) {
-        startBtn.classList.remove('hidden');
-        if (!startBtn.dataset.origHtml) {
-          startBtn.disabled = locked;
-          startBtn.classList.toggle('opacity-50', locked);
-          startBtn.classList.toggle('cursor-not-allowed', locked);
-        }
-      }
-      if (stopBtn) stopBtn.classList.add('hidden');
-      document.getElementById('hunt-spinner').classList.add('hidden');
-      document.getElementById('hunt-state-pill').textContent = locked ? 'CYCLE OVER' : 'IDLE';
-      document.getElementById('hunt-step-text').textContent = locked ? 'Daily 50/50 cycle complete (unlocks 3:00 AM BDT)' : 'Ready to start';
-      document.getElementById('hunt-found').textContent = '0';
-      document.getElementById('hunt-target').textContent = '50';
-      document.getElementById('hunt-skip-web').textContent = '0';
-      document.getElementById('hunt-skip-inv').textContent = '0';
-      document.getElementById('hunt-eta').textContent = locked ? 'Cycle Over' : 'ETA: ~10–12m for 50';
-      document.getElementById('hunt-progress-bar').style.width = '0%';
-      document.getElementById('hunt-timeline').innerHTML = '<div class="text-slate-400 italic">No timeline events yet.</div>';
-      [1,2,3,4,5].forEach(n => {
-        const el = document.getElementById(`step-pill-${n}`);
-        if (el) el.className = 'px-2 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-400';
-      });
+      resetHuntPanelUI(locked);
       return;
     }
 
+    const stopBtn = document.getElementById('btn-stop-hunt');
     const isActive = ['PENDING', 'RUNNING', 'HUNTING', 'VERIFYING', 'STAGING'].includes(job.status);
     if (startBtn) {
       startBtn.classList.toggle('hidden', isActive);
