@@ -113,8 +113,8 @@ $apiBase = '../api';
       <span id="global-sync-text" class="font-semibold text-slate-600">Syncing live status...</span>
     </div>
     <div class="flex flex-wrap items-center gap-3">
-      <span id="cycle-quota-pill" class="px-3 py-1 rounded-full font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200">
-        BDT Cycle: 0 / 50 Leads
+      <span id="daily-can-gen-pill" class="px-3 py-1 rounded-full font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200">
+        🟢 Can Generate Today (0 / 50)
       </span>
       <span id="cycle-reset-text" class="text-slate-500 font-medium">Resets daily at 3:00 AM BDT</span>
       <button onclick="manualRefresh(this)" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold cursor-pointer">
@@ -713,15 +713,21 @@ async function pollHuntStatus() {
     const fetchedToday = cycle.daily_fetched ?? 0;
     const quota = cycle.daily_quota ?? 50;
     const locked = !!cycle.daily_locked;
-    const pill = document.getElementById('cycle-quota-pill');
+    const pill = document.getElementById('daily-can-gen-pill');
     const resetEl = document.getElementById('cycle-reset-text');
     const banner = document.getElementById('hunter-cycle-banner');
     const startBtn = document.getElementById('btn-start-hunt');
     if (pill) {
-      pill.textContent = locked ? `BDT Cycle: ${fetchedToday}/${quota} (LOCKED)` : `BDT Cycle: ${fetchedToday} / ${quota} Leads`;
-      pill.className = locked
-        ? 'px-3 py-1 rounded-full font-extrabold bg-amber-100 text-amber-900 border border-amber-300'
-        : 'px-3 py-1 rounded-full font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200';
+      if (locked) {
+        pill.textContent = `🔒 Daily Leads: Generated (${fetchedToday}/${quota}) · Cannot Generate`;
+        pill.className = 'px-3 py-1 rounded-full font-extrabold bg-rose-50 text-rose-800 border border-rose-200';
+      } else if (fetchedToday > 0) {
+        pill.textContent = `🟢 Daily Leads: ${fetchedToday}/${quota} · Can Generate (${quota - fetchedToday} left)`;
+        pill.className = 'px-3 py-1 rounded-full font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200';
+      } else {
+        pill.textContent = `🟢 Daily Leads: Not Generated Yet (0/${quota}) · Can Generate`;
+        pill.className = 'px-3 py-1 rounded-full font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200';
+      }
     }
     if (resetEl && cycle.next_reset_bdt) {
       const hrs = Math.floor((cycle.seconds_to_reset || 0) / 3600);
