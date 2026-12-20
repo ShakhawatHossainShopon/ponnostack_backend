@@ -33,7 +33,7 @@ class LeadController extends Controller
             'daily_fetched'    => $fetchedToday,
             'daily_remaining'  => $remaining,
             'daily_locked'     => $fetchedToday >= self::DAILY_QUOTA,
-            'next_reset_bdt'   => $cycleEndBdt->format('d M Y, 03:00 AM BDT'),
+            'next_reset_bdt'   => $cycleEndBdt->format('d M Y, 03:00 A\M') . ' BDT',
             'seconds_to_reset' => max(0, $cycleEndBdt->getTimestamp() - $nowBdt->getTimestamp()),
             'cycle_start_utc'  => $cycleStartUtc,
         ];
