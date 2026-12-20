@@ -129,8 +129,10 @@ class OrderController extends Controller
             return;
         }
 
-        // 2. Process Line Items & Calculate Subtotal
+        // 2. Process Line Items & Calculate Subtotal, Wholesale Cost & Raw Profit
         $subtotal = 0.00;
+        $totalCost = 0.00;
+        $rawProfit = 0.00;
         $processedItems = [];
 
         foreach ($items as $idx => $it) {
@@ -160,8 +162,14 @@ class OrderController extends Controller
             }
 
             $unitPrice = isset($it['unit_price']) ? (float)$it['unit_price'] : (float)$prod['retailer_price'];
-            $lineTotal = $unitPrice * $qty;
+            $costPrice = (float)($prod['main_price'] ?? 0.00);
+            $unitProfit = round($unitPrice - $costPrice, 2);
+            $lineTotal = round($unitPrice * $qty, 2);
+            $lineCost = round($costPrice * $qty, 2);
+            $lineProfit = round($lineTotal - $lineCost, 2);
             $subtotal += $lineTotal;
+            $totalCost += $lineCost;
+            $rawProfit += $lineProfit;
 
             $images = !empty($prod['images']) ? json_decode((string)$prod['images'], true) : [];
             $primaryImg = !empty($images[0]) ? $images[0] : null;
@@ -174,8 +182,12 @@ class OrderController extends Controller
                 'size'          => !empty($it['size']) ? trim((string)$it['size']) : null,
                 'color'         => !empty($it['color']) ? trim((string)$it['color']) : null,
                 'unit_price'    => $unitPrice,
+                'cost_price'    => $costPrice,
+                'unit_profit'   => $unitProfit,
                 'quantity'      => $qty,
                 'total_price'   => $lineTotal,
+                'total_cost'    => $lineCost,
+                'total_profit'  => $lineProfit,
             ];
         }
 
@@ -196,8 +208,10 @@ class OrderController extends Controller
             'delivery_address' => $address,
             'delivery_zone'    => $deliveryZone,
             'delivery_charge'  => $deliveryCharge,
-            'subtotal'         => $subtotal,
-            'total_amount'     => $totalAmount,
+            'subtotal'         => round($subtotal, 2),
+            'total_cost'       => round($totalCost, 2),
+            'raw_profit'       => round($rawProfit, 2),
+            'total_amount'     => round($totalAmount, 2),
             'payment_method'   => $input['payment_method'] ?? 'cash_on_delivery',
             'notes'            => !empty($input['notes']) ? trim((string)$input['notes']) : null,
         ];
