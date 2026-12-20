@@ -23,3 +23,4 @@ $router->post('/api/leads/status', [LeadController::class, 'updateStatus']);
 $router->post('/api/leads/delete', [LeadController::class, 'deleteLead']);
 $router->get('/api/leads/known-urls', [LeadController::class, 'knownUrls']);
 $router->post('/api/leads/reset', [LeadController::class, 'resetAll']);
+$router->get('/api/leads/analytics', [LeadController::class, 'analytics']);

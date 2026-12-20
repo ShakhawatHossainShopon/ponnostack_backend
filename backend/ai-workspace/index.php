@@ -34,6 +34,7 @@ $apiBase = '../api';
   <title>PonnoStack AI Workspace — Lead Dept & Agents (v<?= htmlspecialchars($appVersion) ?>)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
     body { font-family: 'Inter', system-ui, -apple-system, sans-serif; background: #f8fafc; color: #0f172a; }
@@ -556,9 +557,81 @@ https://demo.ponnostack.shop
     </div>
   </section>
 
-  <!-- TAB: ANALYTICS -->
-  <section id="tab-analytics" class="tab-pane space-y-5">
-    <h1 class="text-xl font-extrabold text-slate-900">Lead & Outreach Analytics</h1>
+  <!-- TAB: ANALYTICS (MONTHLY & WEEKLY FOCUS + CHARTS + CALENDAR) -->
+  <section id="tab-analytics" class="tab-pane space-y-6">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h1 class="text-xl font-extrabold text-slate-900">Lead & Outreach Analytics</h1>
+        <p class="text-xs text-slate-500">Monthly & Weekly Focus · Daily Averages, Trend Graphs & Per-Date Outreach Calendar</p>
+      </div>
+      <div class="flex items-center gap-2 bg-white px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold">
+        <button onclick="shiftAnalyticsMonth(-1)" class="px-2 py-1 rounded-lg hover:bg-slate-100 cursor-pointer">◀ Prev</button>
+        <span id="an-month-label" class="px-2 text-emerald-800 font-extrabold">2026-12</span>
+        <button onclick="shiftAnalyticsMonth(1)" class="px-2 py-1 rounded-lg hover:bg-slate-100 cursor-pointer">Next ▶</button>
+      </div>
+    </div>
+
+    <!-- Primary Focus: Monthly & Weekly + Daily & Yearly -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white p-5 rounded-2xl border-2 border-emerald-200 shadow-xs">
+        <div class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-700">Monthly Focus</div>
+        <div class="flex items-baseline justify-between mt-1">
+          <div id="an-month-sent" class="text-3xl font-extrabold text-slate-900">0</div>
+          <span id="an-month-avg" class="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800">0 / day avg</span>
+        </div>
+        <div class="text-[11px] text-slate-500 mt-1">Leads outreached this month</div>
+      </div>
+
+      <div class="bg-white p-5 rounded-2xl border-2 border-blue-200 shadow-xs">
+        <div class="text-[11px] font-extrabold uppercase tracking-wider text-blue-700">Weekly Focus (7 Days)</div>
+        <div class="flex items-baseline justify-between mt-1">
+          <div id="an-week-sent" class="text-3xl font-extrabold text-slate-900">0</div>
+          <span id="an-week-avg" class="text-xs font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-800">0 / day avg</span>
+        </div>
+        <div class="text-[11px] text-slate-500 mt-1">Last 7 days outreach</div>
+      </div>
+
+      <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+        <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Daily (Today)</div>
+        <div id="an-today-sent" class="text-3xl font-extrabold text-slate-900 mt-1">0</div>
+        <div class="text-[11px] text-slate-500 mt-1">Sent today (BDT)</div>
+      </div>
+
+      <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+        <div class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-700">Yearly Total</div>
+        <div class="flex items-baseline justify-between mt-1">
+          <div id="an-year-sent" class="text-3xl font-extrabold text-slate-900">0</div>
+          <span id="an-year-avg" class="text-xs font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-800">0 / mo avg</span>
+        </div>
+        <div class="text-[11px] text-slate-500 mt-1">Total sent this year</div>
+      </div>
+    </div>
+
+    <!-- Charts Row: Monthly Daily Bar + Weekly 7-Day Trend -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+      <div class="lg:col-span-2 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+        <h2 class="text-sm font-extrabold text-slate-900 mb-3">Monthly Daily Outreach Graph</h2>
+        <div class="h-60"><canvas id="chart-monthly"></canvas></div>
+      </div>
+      <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+        <h2 class="text-sm font-extrabold text-slate-900 mb-3">Weekly 7-Day Trend</h2>
+        <div class="h-60"><canvas id="chart-weekly"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Per-Date Outreach Calendar -->
+    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-sm font-extrabold text-slate-900">Outreach Calendar (Per-Date Leads Sent)</h2>
+        <span class="text-[11px] text-slate-500">Every date cell shows exact outreach count</span>
+      </div>
+      <div class="grid grid-cols-7 gap-2 text-center text-[10px] font-bold uppercase text-slate-400">
+        <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+      </div>
+      <div id="an-calendar-grid" class="grid grid-cols-7 gap-2 text-xs"></div>
+    </div>
+
+    <!-- Pipeline Breakdown + Recent Logs -->
     <div id="analytics-kpis" class="grid grid-cols-2 md:grid-cols-6 gap-3"></div>
     <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
       <h2 class="text-sm font-extrabold text-slate-900 mb-3">Recent Outreach Logs</h2>
@@ -1165,12 +1238,90 @@ function loadSelectedIntoHunter() {
   toast(`Loaded ${picked.length} keywords into AI Lead Hunter!`);
 }
 
+let analyticsMonth = new Date().toISOString().slice(0, 7);
+let chartMonthly = null;
+let chartWeekly = null;
+
+function shiftAnalyticsMonth(delta) {
+  const [y, m] = analyticsMonth.split('-').map(Number);
+  const d = new Date(Date.UTC(y, m - 1 + delta, 1));
+  analyticsMonth = d.toISOString().slice(0, 7);
+  loadAnalytics();
+}
+
+async function loadAnalytics() {
+  try {
+    const r = await fetch(`${API}/leads/analytics?month=${encodeURIComponent(analyticsMonth)}`);
+    const j = await r.json();
+    const d = j.data || {};
+    const s = d.summary || {};
+    const dailyMap = d.daily_map || {};
+    const weekly = d.weekly_series || [];
+
+    document.getElementById('an-month-label').textContent = d.month || analyticsMonth;
+    document.getElementById('an-month-sent').textContent = s.month_sent ?? 0;
+    document.getElementById('an-month-avg').textContent = `${s.month_avg ?? 0} / day avg`;
+    document.getElementById('an-week-sent').textContent = s.week_sent ?? 0;
+    document.getElementById('an-week-avg').textContent = `${s.week_avg ?? 0} / day avg`;
+    document.getElementById('an-today-sent').textContent = s.today_sent ?? 0;
+    document.getElementById('an-year-sent').textContent = s.year_sent ?? 0;
+    document.getElementById('an-year-avg').textContent = `${s.year_avg_mo ?? 0} / mo avg`;
+
+    // Build Monthly Chart
+    const daysInMo = d.days_in_month || 30;
+    const mLabels = [];
+    const mVals = [];
+    for (let day = 1; day <= daysInMo; day++) {
+      const ds = `${d.month}-${String(day).padStart(2, '0')}`;
+      mLabels.push(String(day));
+      mVals.push(dailyMap[ds] || 0);
+    }
+    if (window.Chart) {
+      if (chartMonthly) chartMonthly.destroy();
+      chartMonthly = new Chart(document.getElementById('chart-monthly'), {
+        type: 'bar',
+        data: { labels: mLabels, datasets: [{ label: 'Leads Sent', data: mVals, backgroundColor: '#059669', borderRadius: 5 }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+      });
+
+      if (chartWeekly) chartWeekly.destroy();
+      chartWeekly = new Chart(document.getElementById('chart-weekly'), {
+        type: 'line',
+        data: { labels: weekly.map(x => x.label), datasets: [{ label: 'Sent', data: weekly.map(x => x.count), borderColor: '#2563eb', backgroundColor: 'rgba(37,99,235,0.12)', fill: true, tension: 0.3 }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+      });
+    }
+
+    // Build Calendar Grid
+    const [yr, mo] = (d.month || analyticsMonth).split('-').map(Number);
+    const firstDow = new Date(yr, mo - 1, 1).getDay();
+    let calHtml = '';
+    for (let e = 0; e < firstDow; e++) {
+      calHtml += `<div class="p-2 rounded-xl bg-slate-50/60 border border-transparent"></div>`;
+    }
+    for (let day = 1; day <= daysInMo; day++) {
+      const ds = `${d.month}-${String(day).padStart(2, '0')}`;
+      const cnt = dailyMap[ds] || 0;
+      const cls = cnt >= 35 ? 'bg-emerald-600 text-white border-emerald-700'
+        : cnt >= 15 ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
+        : cnt > 0 ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+        : 'bg-slate-50 text-slate-500 border-slate-200';
+      calHtml += `<div class="p-2 rounded-xl border ${cls} flex flex-col justify-between min-h-[56px]">
+        <span class="text-[11px] font-extrabold">${day}</span>
+        <span class="text-[10px] font-bold">${cnt > 0 ? cnt + ' sent' : '0'}</span>
+      </div>`;
+    }
+    document.getElementById('an-calendar-grid').innerHTML = calHtml;
+  } catch (e) {}
+}
+
 lucide.createIcons();
 if (window.location.hash && document.getElementById('tab-' + window.location.hash.slice(1))) {
   switchTab(window.location.hash.slice(1));
 }
 loadData();
 loadKeywordsLib();
+loadAnalytics();
 pollHuntStatus();
 setInterval(pollHuntStatus, 4000);
 setInterval(loadData, 10000);

@@ -600,4 +600,104 @@ class LeadController extends Controller
             'lead_hunt_jobs'  => 0,
         ], 'Lead database reset cleanly (keywords preserved)');
     }
+
+    public function analytics(): void
+    {
+        $db = Database::getConnection();
+        $tzBdt = new \DateTimeZone('Asia/Dhaka');
+        $nowBdt = new \DateTimeImmutable('now', $tzBdt);
+        $ym = trim((string)($_GET['month'] ?? $nowBdt->format('Y-m')));
+        if (!preg_match('/^\d{4}-\d{2}$/', $ym)) {
+            $ym = $nowBdt->format('Y-m');
+        }
+        $year = substr($ym, 0, 4);
+
+        $todayStr = $nowBdt->format('Y-m-d');
+        $weekStart = $nowBdt->modify('-6 days')->format('Y-m-d');
+        $monthStart = $ym . '-01';
+        $monthEnd = (new \DateTimeImmutable($monthStart, $tzBdt))->modify('last day of this month')->format('Y-m-d');
+        $daysInMonth = (int)(new \DateTimeImmutable($monthStart, $tzBdt))->format('t');
+        $daysElapsedInMonth = ($ym === $nowBdt->format('Y-m')) ? max(1, (int)$nowBdt->format('j')) : $daysInMonth;
+
+        $todaySent = (int)$db->query("SELECT COUNT(*) FROM `outreach_logs` WHERE `sent_date` = '{$todayStr}'")->fetchColumn();
+
+        $wStmt = $db->prepare("SELECT COUNT(*) FROM `outreach_logs` WHERE `sent_date` BETWEEN ? AND ?");
+        $wStmt->execute([$weekStart, $todayStr]);
+        $weekSent = (int)$wStmt->fetchColumn();
+
+        $mStmt = $db->prepare("SELECT COUNT(*) FROM `outreach_logs` WHERE `sent_date` BETWEEN ? AND ?");
+        $mStmt->execute([$monthStart, $monthEnd]);
+        $monthSent = (int)$mStmt->fetchColumn();
+
+        $yStmt = $db->prepare("SELECT COUNT(*) FROM `outreach_logs` WHERE YEAR(`sent_date`) = ?");
+        $yStmt->execute([(int)$year]);
+        $yearSent = (int)$yStmt->fetchColumn();
+
+        // Daily counts for selected month (Calendar + Monthly Chart)
+        $dStmt = $db->prepare("SELECT `sent_date`, COUNT(*) AS `cnt` FROM `outreach_logs` WHERE `sent_date` BETWEEN ? AND ? GROUP BY `sent_date`");
+        $dStmt->execute([$monthStart, $monthEnd]);
+        $dailyMap = [];
+        foreach ($dStmt->fetchAll() as $r) {
+            $dailyMap[(string)$r['sent_date']] = (int)$r['cnt'];
+        }
+
+        // Last 7 days series (Weekly Chart)
+        $wSeriesStmt = $db->prepare("SELECT `sent_date`, COUNT(*) AS `cnt` FROM `outreach_logs` WHERE `sent_date` BETWEEN ? AND ? GROUP BY `sent_date`");
+        $wSeriesStmt->execute([$weekStart, $todayStr]);
+        $wMap = [];
+        foreach ($wSeriesStmt->fetchAll() as $r) {
+            $wMap[(string)$r['sent_date']] = (int)$r['cnt'];
+        }
+        $weeklySeries = [];
+        for ($i = 6; $i >= 0; $i--) {
+            $d = $nowBdt->modify("-{$i} days");
+            $ds = $d->format('Y-m-d');
+            $weeklySeries[] = [
+                'date'  => $ds,
+                'label' => $d->format('D d'),
+                'count' => $wMap[$ds] ?? 0,
+            ];
+        }
+
+        // Yearly monthly series
+        $ymStmt = $db->prepare("SELECT MONTH(`sent_date`) AS `m`, COUNT(*) AS `cnt` FROM `outreach_logs` WHERE YEAR(`sent_date`) = ? GROUP BY MONTH(`sent_date`)");
+        $ymStmt->execute([(int)$year]);
+        $ymMap = [];
+        foreach ($ymStmt->fetchAll() as $r) {
+            $ymMap[(int)$r['m']] = (int)$r['cnt'];
+        }
+        $monthNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+        $yearlySeries = [];
+        for ($m = 1; $m <= 12; $m++) {
+            $yearlySeries[] = ['month' => $monthNames[$m - 1], 'count' => $ymMap[$m] ?? 0];
+        }
+
+        // Pipeline status breakdown
+        $statusRows = $db->query("SELECT `status`, COUNT(*) AS `cnt` FROM `leads` GROUP BY `status`")->fetchAll();
+        $breakdown = ['Pending' => 0, 'Sent' => 0, 'Replied' => 0, 'Interested' => 0, 'Skipped' => 0, 'Closed' => 0];
+        foreach ($statusRows as $sr) {
+            $breakdown[(string)$sr['status']] = (int)$sr['cnt'];
+        }
+
+        $monthsElapsedInYear = ($year === $nowBdt->format('Y')) ? max(1, (int)$nowBdt->format('n')) : 12;
+
+        $this->success([
+            'month'             => $ym,
+            'year'              => $year,
+            'days_in_month'     => $daysInMonth,
+            'summary'           => [
+                'today_sent'    => $todaySent,
+                'week_sent'     => $weekSent,
+                'week_avg'      => round($weekSent / 7, 1),
+                'month_sent'    => $monthSent,
+                'month_avg'     => round($monthSent / $daysElapsedInMonth, 1),
+                'year_sent'     => $yearSent,
+                'year_avg_mo'   => round($yearSent / $monthsElapsedInYear, 1),
+            ],
+            'daily_map'         => $dailyMap,
+            'weekly_series'     => $weeklySeries,
+            'yearly_series'     => $yearlySeries,
+            'status_breakdown'  => $breakdown,
+        ], 'Analytics retrieved');
+    }
 }
