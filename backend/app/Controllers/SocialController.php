@@ -385,6 +385,10 @@ class SocialController extends Controller
         }
 
         $fbPageId = trim((string)($body['fb_page_id'] ?? $existing['fb_page_id'] ?? ''));
+        if ($fbPageId !== '' && !preg_match('/^\d{5,30}$/', $fbPageId)) {
+            $this->error('Invalid Facebook Page ID — please enter numbers only (not an email address).', 422);
+            return;
+        }
         $newToken = trim((string)($body['fb_page_access_token'] ?? ''));
         $tokenToSave = $newToken !== '' ? $newToken : ($existing['fb_page_access_token'] ?? '');
         $autoPublish = isset($body['auto_publish_enabled'])
