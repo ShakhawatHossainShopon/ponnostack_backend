@@ -777,17 +777,47 @@ https://demo.ponnostack.shop
       </form>
     </div>
 
+    <!-- ZelloMarket-Style Date-Grouped 3–7 Day Slot Calendar (BDT · Manual, Zero AI) -->
+    <div class="bg-white p-3.5 sm:p-4 rounded-xl border border-slate-200 shadow-xs space-y-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-xs sm:text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
+            <i data-lucide="calendar-days" class="w-4 h-4 text-emerald-700"></i>
+            <span>Date-Wise Slot Calendar (BDT · &plusmn;25m Natural Random)</span>
+          </h2>
+          <p id="soc-cal-progress-text" class="text-[10px] text-slate-500 mt-0.5">Loading calendar slots...</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button type="button" onclick="setSocialCalDays(3)" data-socdays="3"
+                  class="soc-days-btn px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-slate-100 text-slate-700 cursor-pointer">3 Days</button>
+          <button type="button" onclick="setSocialCalDays(5)" data-socdays="5"
+                  class="soc-days-btn px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-slate-100 text-slate-700 cursor-pointer">5 Days</button>
+          <button type="button" onclick="setSocialCalDays(7)" data-socdays="7"
+                  class="soc-days-btn px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-emerald-700 text-white cursor-pointer">7 Days</button>
+          <input id="soc-start-date" type="date" onchange="loadSocialOverview(true)" title="Start scheduling from date"
+                 class="border border-slate-300 rounded-lg px-2 py-1 text-[11px] font-mono text-slate-700 bg-white">
+        </div>
+      </div>
+
+      <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+        <div id="soc-cal-progress-bar" class="h-full bg-gradient-to-r from-emerald-500 to-teal-600 rounded-full transition-all duration-300" style="width:0%"></div>
+      </div>
+
+      <div id="soc-date-calendar-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-2">
+        <div class="col-span-full py-4 text-center text-xs text-slate-400">Loading 7-day slot calendar...</div>
+      </div>
+    </div>
+
     <!-- Compact Responsive Manual Composer (Tight on PC & Mobile) -->
     <div class="bg-white p-3.5 sm:p-4 rounded-xl border border-slate-200 shadow-xs space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
         <div class="flex items-center gap-2">
-          <span class="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[10px] font-extrabold uppercase">New Post</span>
-          <h2 class="text-xs sm:text-sm font-extrabold text-slate-900">Upload &amp; Schedule (Next &rarr; Next)</h2>
+          <span class="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[10px] font-extrabold uppercase">Manual Post</span>
+          <h2 class="text-xs sm:text-sm font-extrabold text-slate-900">Upload &amp; Book Selected Slot (Next &rarr; Next)</h2>
         </div>
-        <div class="flex items-center gap-1.5">
-          <span class="text-[10px] font-bold text-slate-400">From:</span>
-          <input id="soc-start-date" type="date" onchange="loadSocialOverview(true)" title="Start scheduling from date"
-                 class="border border-slate-300 rounded-lg px-2 py-1 text-[11px] font-mono text-slate-700">
+        <div class="flex items-center gap-2">
+          <span id="soc-target-slot-banner" class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-800 border border-indigo-200 text-[10px] font-extrabold">Target: Next Open Slot</span>
+          <button type="button" id="btn-soc-clear-custom-slot" onclick="clearSocialCustomSlot()" class="hidden text-[10px] font-bold text-slate-500 hover:text-slate-800 underline cursor-pointer">Auto Slot</button>
         </div>
       </div>
 
@@ -1571,11 +1601,139 @@ async function loadAnalytics() {
 let socialState = {
   posts: [],
   next_slot: null,
+  schedule: null,
+  bookingDays: 7,
+  customSlot: null, // { scheduled_date, slot_index, time_hhmm, display_label }
   settings: null,
   filter: 'ALL',
   settingsLoaded: false,
   slotInitialized: false,
 };
+
+function setSocialCalDays(days) {
+  socialState.bookingDays = Math.max(3, Math.min(7, Number(days || 7)));
+  socialState.customSlot = null;
+  document.querySelectorAll('.soc-days-btn').forEach(b => {
+    const active = Number(b.dataset.socdays) === socialState.bookingDays;
+    b.className = 'soc-days-btn px-2.5 py-1 rounded-lg text-[11px] font-extrabold cursor-pointer ' +
+      (active ? 'bg-emerald-700 text-white shadow-2xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200');
+  });
+  loadSocialOverview(true);
+}
+
+function pickSocialCalendarSlot(dateStr, slotIndex, timeHhmm, label) {
+  socialState.customSlot = { scheduled_date: dateStr, slot_index: slotIndex, time_hhmm: timeHhmm, display_label: label };
+  const dInp = document.getElementById('soc-manual-date');
+  const tInp = document.getElementById('soc-manual-time');
+  if (dInp) dInp.value = dateStr;
+  if (tInp) tInp.value = timeHhmm;
+  renderSocialDateCalendar(socialState.schedule);
+}
+
+function clearSocialCustomSlot() {
+  socialState.customSlot = null;
+  const next = socialState.schedule?.next_open_slot || socialState.next_slot;
+  if (next) {
+    const dInp = document.getElementById('soc-manual-date');
+    const tInp = document.getElementById('soc-manual-time');
+    if (dInp) dInp.value = next.scheduled_date;
+    if (tInp) tInp.value = next.time_hhmm;
+  }
+  renderSocialDateCalendar(socialState.schedule);
+}
+
+function renderSocialDateCalendar(sched) {
+  if (!sched) return;
+  socialState.schedule = sched;
+  const pct = sched.total_slots > 0 ? Math.min(100, Math.round((sched.booked_count / sched.total_slots) * 100)) : 0;
+  const bar = document.getElementById('soc-cal-progress-bar');
+  if (bar) bar.style.width = `${pct}%`;
+
+  const pt = document.getElementById('soc-cal-progress-text');
+  if (pt) {
+    const f = sched.days?.[0]?.date_short || '';
+    const l = sched.days?.length ? sched.days[sched.days.length - 1].date_short : '';
+    const rng = f && l ? `${f} – ${l} · ` : '';
+    pt.textContent = `${rng}Progress (${sched.booking_days} days): ${sched.booked_count} / ${sched.total_slots} booked · ${sched.open_count} open`;
+  }
+
+  const startInp = document.getElementById('soc-start-date');
+  if (startInp && !startInp.value && sched.start_date) {
+    startInp.value = sched.start_date;
+  }
+
+  // Ensure customSlot is still open
+  if (socialState.customSlot) {
+    let stillOpen = false;
+    (sched.days || []).forEach(d => (d.slots || []).forEach(sl => {
+      if (sl.scheduled_date === socialState.customSlot.scheduled_date && sl.slot_index === socialState.customSlot.slot_index && sl.status === 'open') {
+        stillOpen = true;
+      }
+    }));
+    if (!stillOpen) socialState.customSlot = null;
+  }
+
+  const target = socialState.customSlot || sched.next_open_slot || socialState.next_slot;
+  const tb = document.getElementById('soc-target-slot-banner');
+  const cb = document.getElementById('btn-soc-clear-custom-slot');
+  if (tb) tb.textContent = target ? `Booking: ${target.display_label}` : `${sched.booking_days}d window full!`;
+  if (cb) cb.classList.toggle('hidden', !socialState.customSlot);
+
+  const grid = document.getElementById('soc-date-calendar-grid');
+  if (!grid) return;
+  const nextOpen = sched.next_open_slot;
+  const escH = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+  grid.innerHTML = (sched.days || []).map(day => {
+    const shortDayDate = (day.date_short || day.date || '').replace(/\s+\d{4}$/, '');
+    const slotsHtml = (day.slots || []).map(sl => {
+      const isSelected = socialState.customSlot
+        ? (socialState.customSlot.scheduled_date === sl.scheduled_date && socialState.customSlot.slot_index === sl.slot_index)
+        : (nextOpen && nextOpen.scheduled_date === sl.scheduled_date && nextOpen.slot_index === sl.slot_index);
+
+      if (sl.status === 'booked' && sl.post) {
+        return `
+        <div class="p-1.5 rounded-lg bg-emerald-50 border border-emerald-200" title="${escH(sl.post.caption_short)}">
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-black text-emerald-800 leading-none">${escH(sl.time_12h)}</span>
+            <span class="text-[9px] font-extrabold text-emerald-700">${sl.post.fb_post_id ? 'FB ✓' : 'Local'}</span>
+          </div>
+          <div class="text-[9px] text-emerald-700 truncate mt-0.5">${escH(sl.post.caption_short)}</div>
+        </div>`;
+      }
+      if (sl.status === 'past') {
+        return `
+        <div class="px-2 py-1.5 rounded-lg bg-slate-100/70 border border-slate-200/70 text-[10px] text-slate-400 flex items-center justify-between">
+          <span>${escH(sl.time_12h)}</span>
+          <span class="text-[9px]">Passed</span>
+        </div>`;
+      }
+      return `
+      <button type="button" onclick="pickSocialCalendarSlot('${escH(sl.scheduled_date)}', ${sl.slot_index}, '${escH(sl.time_hhmm)}', '${escH(sl.display_label)}')"
+              class="w-full text-left px-2 py-1.5 rounded-lg border text-[10px] flex items-center justify-between transition cursor-pointer ${
+                isSelected
+                  ? 'bg-indigo-600 text-white border-indigo-700 font-extrabold ring-2 ring-indigo-300'
+                  : 'bg-white hover:bg-indigo-50 text-slate-700 border-dashed border-slate-300 font-bold'
+              }">
+        <span>${escH(sl.time_12h)}</span>
+        <span class="text-[9px]">${isSelected ? 'Next ✓' : 'Open'}</span>
+      </button>`;
+    }).join('');
+
+    return `
+    <div class="rounded-xl border ${day.is_today ? 'border-emerald-300 bg-emerald-50/20' : 'border-slate-200 bg-slate-50/50'} p-2 space-y-1.5">
+      <div class="flex items-center justify-between gap-1 border-b border-slate-200/80 pb-1">
+        <span class="text-[10px] font-black text-slate-900">Day ${day.day_number}${day.is_today ? ' (Today)' : ''} · <span class="text-emerald-700">${escH(shortDayDate)}</span></span>
+        <span class="text-[9px] font-bold ${day.open_count === 0 ? 'text-emerald-700' : 'text-slate-500'} shrink-0">${day.booked_count}/${day.daily_limit}</span>
+      </div>
+      <div class="flex items-center justify-between text-[10px] font-bold text-slate-600 leading-tight">
+        <span>${escH(day.date_label)}</span>
+        <span class="font-mono text-[9px] text-slate-400">${escH(day.date)}</span>
+      </div>
+      <div class="space-y-1 pt-0.5">${slotsHtml}</div>
+    </div>`;
+  }).join('');
+}
 
 function toggleSocialSettings() {
   document.getElementById('social-settings-card')?.classList.toggle('hidden');
@@ -1674,12 +1832,14 @@ function clearManualSocialImage() {
 async function loadSocialOverview(forceSlotUpdate = false) {
   try {
     const startDate = document.getElementById('soc-start-date')?.value || '';
-    const qs = startDate ? `?start_date=${encodeURIComponent(startDate)}` : '';
-    const res = await fetch(`${API}/social/overview${qs}`).then(r => r.json());
+    const params = new URLSearchParams({ days: String(socialState.bookingDays || 7) });
+    if (startDate) params.set('start_date', startDate);
+    const res = await fetch(`${API}/social/overview?${params.toString()}`).then(r => r.json());
     if (!res.success || !res.data) return;
     const d = res.data;
     socialState.posts = d.posts || [];
     socialState.next_slot = d.next_slot || null;
+    socialState.schedule = d.schedule || null;
     socialState.settings = d.settings || null;
 
     const kpi = d.kpi || {};
@@ -1758,12 +1918,16 @@ async function loadSocialOverview(forceSlotUpdate = false) {
       document.getElementById('soc-auto-publish').checked = !!d.settings.auto_publish_enabled;
     }
 
-    if (d.next_slot) {
-      document.getElementById('soc-next-slot-pill').textContent = `Next Auto-Slot: ${d.next_slot.display_label}`;
+    if (d.schedule) {
+      renderSocialDateCalendar(d.schedule);
+    }
+    const autoTarget = socialState.customSlot || d.schedule?.next_open_slot || d.next_slot;
+    if (autoTarget) {
+      document.getElementById('soc-next-slot-pill').textContent = `Next Auto-Slot: ${autoTarget.display_label}`;
       if (!socialState.slotInitialized || forceSlotUpdate) {
         socialState.slotInitialized = true;
-        document.getElementById('soc-manual-date').value = d.next_slot.scheduled_date;
-        document.getElementById('soc-manual-time').value = d.next_slot.time_hhmm;
+        document.getElementById('soc-manual-date').value = autoTarget.scheduled_date;
+        document.getElementById('soc-manual-time').value = autoTarget.time_hhmm;
       }
     }
 
@@ -1911,11 +2075,15 @@ async function submitManualSocialPost(postNow) {
     fd.append('caption', caption);
     fd.append('scheduled_date', document.getElementById('soc-manual-date').value);
     fd.append('scheduled_time', document.getElementById('soc-manual-time').value);
+    if (!postNow && socialState.customSlot) {
+      fd.append('slot_index', String(socialState.customSlot.slot_index));
+    }
     if (postNow) fd.append('post_now', '1');
     if (chosenFile) fd.append('image', chosenFile, chosenFile.name || 'post-image.png');
 
     const res = await fetch(`${API}/social/create`, { method: 'POST', body: fd }).then(r => r.json());
     if (res.success) {
+      socialState.customSlot = null;
       toast(res.message || (postNow ? 'Published live on Facebook!' : 'Scheduled on Facebook! Ready for next post.'));
       document.getElementById('soc-manual-caption').value = '';
       const cc = document.getElementById('soc-caption-chars');

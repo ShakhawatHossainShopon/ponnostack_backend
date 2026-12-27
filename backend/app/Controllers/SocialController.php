@@ -140,6 +140,172 @@ class SocialController extends Controller
         ];
     }
 
+    private function formatDateBn(\DateTimeImmutable $dt): string
+    {
+        $days = ['রবি', 'সোম', 'মঙ্গল', 'বুধ', 'বৃহস্পতি', 'শুক্র', 'শনি'];
+        $months = [
+            1 => 'জানু', 2 => 'ফেব্রু', 3 => 'মার্চ', 4 => 'এপ্রিল', 5 => 'মে', 6 => 'জুন',
+            7 => 'জুলাই', 8 => 'আগস্ট', 9 => 'সেপ্টে', 10 => 'অক্টো', 11 => 'নভে', 12 => 'ডিসে',
+        ];
+        $dow = $days[(int)$dt->format('w')] ?? $dt->format('D');
+        $mo = $months[(int)$dt->format('n')] ?? $dt->format('M');
+        return "{$dow}, " . $dt->format('d') . " {$mo} " . $dt->format('Y');
+    }
+
+    /**
+     * Builds ZelloMarket-style 3–7 day date-grouped BDT slot calendar for PonnoStack manual scheduling.
+     */
+    private function buildDateSlotSchedule(\PDO $db, array $cfg, int $bookingDays = 7, ?string $startDate = null): array
+    {
+        $tz = new \DateTimeZone('Asia/Dhaka');
+        $now = new \DateTimeImmutable('now', $tz);
+        $todayStr = $now->format('Y-m-d');
+        $nowPlus15m = $now->modify('+15 minutes');
+        $limit = max(1, min(10, (int)$cfg['daily_limit']));
+        $slots = $cfg['slot_times'];
+        while (count($slots) < $limit) {
+            $slots[] = '20:00';
+        }
+        $slots = array_slice($slots, 0, $limit);
+        $daysCount = max(3, min(7, $bookingDays));
+
+        if ($startDate && preg_match('/^\d{4}-\d{2}-\d{2}$/', $startDate)) {
+            $cursor = new \DateTimeImmutable($startDate . ' 00:00:00', $tz);
+            $todayStart = new \DateTimeImmutable($todayStr . ' 00:00:00', $tz);
+            if ($cursor < $todayStart) {
+                $cursor = $todayStart;
+            }
+        } else {
+            $cursor = new \DateTimeImmutable($todayStr . ' 00:00:00', $tz);
+            $hasOpenToday = false;
+            foreach ($slots as $hhmm) {
+                $cand = new \DateTimeImmutable("{$todayStr} {$hhmm}:00", $tz);
+                if ($cand > $nowPlus15m) {
+                    $hasOpenToday = true;
+                    break;
+                }
+            }
+            if (!$hasOpenToday) {
+                $cursor = $cursor->modify('+1 day');
+            }
+        }
+
+        $endDateStr = $cursor->modify('+' . ($daysCount + 1) . ' days')->format('Y-m-d');
+        $stmt = $db->prepare(
+            "SELECT `id`, `caption`, `scheduled_date`, `slot_index`, `scheduled_at_bdt`, `status`, `fb_post_id`, `fb_post_url`
+             FROM `social_posts`
+             WHERE `status` IN ('SCHEDULED','PUBLISHING')
+               AND `scheduled_date` >= ? AND `scheduled_date` <= ?
+             ORDER BY `scheduled_date` ASC, `slot_index` ASC"
+        );
+        $stmt->execute([$cursor->format('Y-m-d'), $endDateStr]);
+        $bookedMap = [];
+        foreach ($stmt->fetchAll() as $r) {
+            $dKey = (string)$r['scheduled_date'];
+            $sIdx = (int)$r['slot_index'];
+            $cap = trim((string)($r['caption'] ?? ''));
+            $bookedMap[$dKey][$sIdx] = [
+                'id' => (int)$r['id'],
+                'caption_short' => $cap !== '' ? mb_substr(preg_replace('/\s+/u', ' ', $cap) ?? $cap, 0, 48, 'UTF-8') : '(Image Post)',
+                'scheduled_at_bdt' => (string)$r['scheduled_at_bdt'],
+                'status' => (string)$r['status'],
+                'fb_post_id' => (string)($r['fb_post_id'] ?? ''),
+                'fb_post_url' => (string)($r['fb_post_url'] ?? ''),
+            ];
+        }
+
+        $days = [];
+        $nextOpenSlot = null;
+        $totalActiveSlots = 0;
+        $bookedInWindow = 0;
+        $openInWindow = 0;
+
+        for ($d = 0; $d < $daysCount; $d++) {
+            $dayDt = $cursor->modify("+{$d} days");
+            $dayStr = $dayDt->format('Y-m-d');
+            $daySlots = [];
+            $dayBooked = 0;
+            $dayOpen = 0;
+
+            for ($idx = 1; $idx <= $limit; $idx++) {
+                $hhmm = $slots[$idx - 1] ?? '20:00';
+                if (!preg_match('/^\d{2}:\d{2}$/', $hhmm)) {
+                    $hhmm = '20:00';
+                }
+                $candDt = new \DateTimeImmutable("{$dayStr} {$hhmm}:00", $tz);
+                $bookedPost = $bookedMap[$dayStr][$idx] ?? null;
+
+                if ($bookedPost !== null) {
+                    $slotStatus = 'booked';
+                    $dayBooked++;
+                    $bookedInWindow++;
+                    $totalActiveSlots++;
+                } elseif ($candDt <= $nowPlus15m) {
+                    $slotStatus = 'past';
+                } else {
+                    $slotStatus = 'open';
+                    $dayOpen++;
+                    $openInWindow++;
+                    $totalActiveSlots++;
+                }
+
+                $time12 = $candDt->format('h:i A');
+                $bookedTime12 = $time12;
+                if ($bookedPost !== null && !empty($bookedPost['scheduled_at_bdt'])) {
+                    try {
+                        $bDt = new \DateTimeImmutable((string)$bookedPost['scheduled_at_bdt'], $tz);
+                        $bookedTime12 = $bDt->format('h:i A');
+                    } catch (\Throwable $e) {
+                    }
+                }
+
+                $slotObj = [
+                    'scheduled_date' => $dayStr,
+                    'date_label' => $this->formatDateBn($dayDt),
+                    'date_short' => $dayDt->format('D, d M'),
+                    'day_number' => $d + 1,
+                    'slot_index' => $idx,
+                    'daily_limit' => $limit,
+                    'time_hhmm' => $hhmm,
+                    'time_12h' => $bookedPost !== null ? $bookedTime12 : $time12,
+                    'scheduled_at_bdt' => $candDt->format('Y-m-d H:i:s'),
+                    'display_label' => $dayDt->format('D, d M Y') . " · {$time12} BDT (Slot {$idx}/{$limit})",
+                    'status' => $slotStatus,
+                    'post' => $bookedPost,
+                ];
+                if ($slotStatus === 'open' && $nextOpenSlot === null) {
+                    $nextOpenSlot = $slotObj;
+                }
+                $daySlots[] = $slotObj;
+            }
+
+            $days[] = [
+                'day_number' => $d + 1,
+                'date' => $dayStr,
+                'is_today' => ($dayStr === $todayStr),
+                'date_label' => $this->formatDateBn($dayDt),
+                'date_short' => $dayDt->format('D, d M Y'),
+                'booked_count' => $dayBooked,
+                'open_count' => $dayOpen,
+                'daily_limit' => $limit,
+                'slots' => $daySlots,
+            ];
+        }
+
+        return [
+            'now_bdt' => $now->format('Y-m-d H:i:s'),
+            'now_bdt_label' => $now->format('D, d M Y · h:i A') . ' BDT',
+            'start_date' => $cursor->format('Y-m-d'),
+            'booking_days' => $daysCount,
+            'daily_limit' => $limit,
+            'total_slots' => $totalActiveSlots,
+            'booked_count' => $bookedInWindow,
+            'open_count' => $openInWindow,
+            'next_open_slot' => $nextOpenSlot,
+            'days' => $days,
+        ];
+    }
+
     private function buildPublicImageUrl(string $relPath): string
     {
         if ($relPath === '' || str_starts_with($relPath, 'http://') || str_starts_with($relPath, 'https://')) {
@@ -511,7 +677,9 @@ class SocialController extends Controller
         $this->reconcilePassedFbScheduled($db);
         $cfg = $this->getSettingsRow($db);
         $startDate = trim((string)($_GET['start_date'] ?? ''));
+        $bookingDays = isset($_GET['days']) ? max(3, min(7, (int)$_GET['days'])) : 7;
         $nextSlot = $this->computeNextAvailableSlot($db, $cfg, $startDate ?: null);
+        $schedule = $this->buildDateSlotSchedule($db, $cfg, $bookingDays, $startDate ?: null);
 
         $fbInfo = json_decode((string)($cfg['fb_page_info_json'] ?? ''), true);
         if (!is_array($fbInfo) || empty($fbInfo)) {
@@ -599,6 +767,7 @@ class SocialController extends Controller
             'fb_info' => $fbInfo,
             'agent_info' => $agentInfo,
             'next_slot' => $nextSlot,
+            'schedule' => $schedule,
             'kpi' => $kpi,
             'posts' => $posts,
         ]);
@@ -690,6 +859,7 @@ class SocialController extends Controller
         $caption = trim((string)($_POST['caption'] ?? ''));
         $customDate = trim((string)($_POST['scheduled_date'] ?? ''));
         $customTime = trim((string)($_POST['scheduled_time'] ?? ''));
+        $requestedSlot = isset($_POST['slot_index']) ? (int)$_POST['slot_index'] : 0;
         $postNow = !empty($_POST['post_now']);
 
         $hasUpload = (!empty($_FILES['image']) && $_FILES['image']['error'] === UPLOAD_ERR_OK);
@@ -716,15 +886,26 @@ class SocialController extends Controller
             $schedAtBdt = $slot['scheduled_at_bdt'];
 
             if ($customDate !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $customDate) && preg_match('/^\d{2}:\d{2}$/', $customTime)) {
-                $cntStmt = $db->prepare(
-                    "SELECT COUNT(*) FROM `social_posts`
+                $usedStmt = $db->prepare(
+                    "SELECT `slot_index` FROM `social_posts`
                      WHERE `scheduled_date` = ? AND `status` IN ('SCHEDULED','PUBLISHING')"
                 );
-                $cntStmt->execute([$customDate]);
-                $existingOnDay = (int)$cntStmt->fetchColumn();
-                if ($existingOnDay < (int)$cfg['daily_limit']) {
+                $usedStmt->execute([$customDate]);
+                $usedSlots = array_map('intval', $usedStmt->fetchAll(\PDO::FETCH_COLUMN));
+                if ($requestedSlot >= 1 && $requestedSlot <= (int)$cfg['daily_limit'] && !in_array($requestedSlot, $usedSlots, true)) {
                     $schedDate = $customDate;
-                    $slotIndex = $existingOnDay + 1;
+                    $slotIndex = $requestedSlot;
+                    $schedAtBdt = "{$customDate} {$customTime}:00";
+                } elseif (count($usedSlots) < (int)$cfg['daily_limit']) {
+                    $freeIdx = 1;
+                    for ($i = 1; $i <= (int)$cfg['daily_limit']; $i++) {
+                        if (!in_array($i, $usedSlots, true)) {
+                            $freeIdx = $i;
+                            break;
+                        }
+                    }
+                    $schedDate = $customDate;
+                    $slotIndex = $freeIdx;
                     $schedAtBdt = "{$customDate} {$customTime}:00";
                 }
             }
