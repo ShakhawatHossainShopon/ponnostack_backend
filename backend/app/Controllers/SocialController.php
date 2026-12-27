@@ -396,6 +396,7 @@ class SocialController extends Controller
 
         $hasManagePosts = false;
         $tokenExpires = 'Unknown';
+        $tokenExpiresAt = null;
         $rDbg = $this->httpGetJson(
             'https://graph.facebook.com/v21.0/debug_token?input_token=' . urlencode($token) . '&access_token=' . urlencode($token)
         );
@@ -406,8 +407,10 @@ class SocialController extends Controller
             $exp = $dInfo['expires_at'] ?? null;
             if ($exp === 0 || $exp === '0') {
                 $tokenExpires = 'Never';
+                $tokenExpiresAt = 0;
             } elseif (is_numeric($exp) && (int)$exp > 0) {
-                $tokenExpires = gmdate('d M Y', (int)$exp);
+                $tokenExpiresAt = (int)$exp;
+                $tokenExpires = gmdate('d M Y', $tokenExpiresAt);
             }
         }
 
@@ -422,6 +425,7 @@ class SocialController extends Controller
             'picture_url' => (string)($pData['picture']['data']['url'] ?? ''),
             'has_manage_posts' => $hasManagePosts,
             'token_expires' => $tokenExpires,
+            'token_expires_at' => $tokenExpiresAt,
             'error' => '',
             'checked_at' => gmdate('c'),
         ];

@@ -683,7 +683,7 @@ https://demo.ponnostack.shop
               <a id="soc-fb-page-link" href="#" target="_blank" class="hidden text-xs font-extrabold text-slate-900 hover:text-emerald-700 truncate"></a>
             </div>
             <div id="soc-fb-meta" class="text-[10px] text-slate-500 truncate">Open Setup to connect your Facebook Page</div>
-            <div id="soc-fb-token-meta" class="text-[10px] text-slate-400 truncate"></div>
+            <div id="soc-fb-token-meta" class="text-[10px] text-slate-400"></div>
           </div>
         </div>
         <button type="button" onclick="verifySocialFb()" id="btn-verify-fb" class="px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 text-[11px] font-bold shrink-0 cursor-pointer">
@@ -1829,13 +1829,48 @@ function clearManualSocialImage() {
   });
 })();
 
+function formatPonnoTokenExpiryBadge(fb) {
+  const rawLabel = String(fb?.token_expires || '').trim();
+  const rawTs = fb?.token_expires_at;
+  if (rawTs === 0 || rawTs === '0' || rawLabel.toLowerCase() === 'never') {
+    return { text: '♾️ Token: Never Expires', cls: 'bg-emerald-100 text-emerald-900 border border-emerald-300' };
+  }
+  let expMs = 0;
+  if (rawTs && Number(rawTs) > 0) {
+    expMs = Number(rawTs) * 1000;
+  } else if (rawLabel && rawLabel.toLowerCase() !== 'unknown') {
+    const parsed = Date.parse(rawLabel + ' 23:59:59 UTC');
+    if (!isNaN(parsed)) expMs = parsed;
+  }
+  if (!expMs) {
+    return { text: '🔑 Token Expiry: Click Verify FB', cls: 'bg-slate-100 text-slate-600 border border-slate-200' };
+  }
+  const diffMs = expMs - Date.now();
+  const daysLeft = Math.ceil(diffMs / 86400000);
+  const dateTxt = rawLabel || new Date(expMs).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+  if (diffMs <= 0) {
+    return { text: `🔴 TOKEN EXPIRED! (${dateTxt}) — Renew Now`, cls: 'bg-rose-600 text-white border border-rose-700 animate-pulse' };
+  }
+  if (daysLeft <= 7) {
+    return { text: `⚠️ Token expires in ${daysLeft} day(s) (${dateTxt})`, cls: 'bg-rose-100 text-rose-900 border border-rose-300' };
+  }
+  if (daysLeft <= 15) {
+    return { text: `⏳ ${daysLeft} days left · Expires ${dateTxt}`, cls: 'bg-amber-100 text-amber-900 border border-amber-300' };
+  }
+  return { text: `🔑 ${daysLeft} days left · Expires ${dateTxt}`, cls: 'bg-indigo-100 text-indigo-900 border border-indigo-200' };
+}
+
 async function loadSocialOverview(forceSlotUpdate = false) {
   try {
     const startDate = document.getElementById('soc-start-date')?.value || '';
-    const params = new URLSearchParams({ days: String(socialState.bookingDays || 7) });
+    const params = new URLSearchParams({ days: String(socialState.bookingDays || 7), _t: String(Date.now()) });
     if (startDate) params.set('start_date', startDate);
-    const res = await fetch(`${API}/social/overview?${params.toString()}`).then(r => r.json());
-    if (!res.success || !res.data) return;
+    const res = await fetch(`${API}/social/overview?${params.toString()}`, { cache: 'no-store' }).then(r => r.json());
+    if (!res.success || !res.data) {
+      const g = document.getElementById('soc-date-calendar-grid');
+      if (g) g.innerHTML = `<div class="col-span-full py-4 text-center text-xs text-rose-600 font-bold">Could not load schedule: ${(res.message || 'Please refresh')}</div>`;
+      return;
+    }
     const d = res.data;
     socialState.posts = d.posts || [];
     socialState.next_slot = d.next_slot || null;
@@ -1875,7 +1910,11 @@ async function loadSocialOverview(forceSlotUpdate = false) {
       fbPageLink.classList.remove('hidden');
       const followers = Number(fbInfo.followers_count || fbInfo.fan_count || 0).toLocaleString();
       fbMeta.textContent = `Page ID: ${fbInfo.page_id}${fbInfo.category ? ' · ' + fbInfo.category : ''} · ${followers} followers`;
-      fbTokenMeta.textContent = `${fbInfo.has_manage_posts ? '✓ pages_manage_posts' : '⚠ Missing pages_manage_posts'} · Token expires: ${fbInfo.token_expires || 'Unknown'}`;
+      const expBadge = formatPonnoTokenExpiryBadge(fbInfo);
+      fbTokenMeta.innerHTML = `<span class="inline-flex flex-wrap items-center gap-1.5 mt-1">` +
+        `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold ${fbInfo.has_manage_posts ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200'}">${fbInfo.has_manage_posts ? '✓ pages_manage_posts' : '⚠ Missing pages_manage_posts'}</span>` +
+        `<span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold ${expBadge.cls}">${expBadge.text}</span>` +
+        `</span>`;
       if (fbInfo.picture_url) {
         fbAvatar.innerHTML = `<img src="${fbInfo.picture_url}" class="w-full h-full object-cover" alt="">`;
       }
@@ -1920,6 +1959,9 @@ async function loadSocialOverview(forceSlotUpdate = false) {
 
     if (d.schedule) {
       renderSocialDateCalendar(d.schedule);
+    } else {
+      const g = document.getElementById('soc-date-calendar-grid');
+      if (g) g.innerHTML = '<div class="col-span-full py-4 text-center text-xs text-amber-700 font-bold">Calendar API updating — please hard refresh (Ctrl+F5) in a few seconds.</div>';
     }
     const autoTarget = socialState.customSlot || d.schedule?.next_open_slot || d.next_slot;
     if (autoTarget) {
@@ -1932,7 +1974,13 @@ async function loadSocialOverview(forceSlotUpdate = false) {
     }
 
     renderSocialPostsList();
-  } catch (e) {}
+  } catch (e) {
+    console.error('loadSocialOverview error:', e);
+    const g = document.getElementById('soc-date-calendar-grid');
+    if (g && g.textContent.includes('Loading')) {
+      g.innerHTML = `<div class="col-span-full py-4 text-center text-xs text-rose-600 font-bold">Calendar load error: ${String(e?.message || e)}</div>`;
+    }
+  }
 }
 
 function renderSocialPostsList() {
