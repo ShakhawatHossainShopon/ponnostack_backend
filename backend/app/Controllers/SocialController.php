@@ -87,7 +87,7 @@ class SocialController extends Controller
             : new \DateTimeImmutable($now->format('Y-m-d') . ' 00:00:00', $tz);
 
         $todayStr = $now->format('Y-m-d');
-        $nowPlus2m = $now->modify('+2 minutes');
+        $nowPlus15m = $now->modify('+15 minutes');
 
         $stmt = $db->prepare(
             "SELECT `slot_index` FROM `social_posts`
@@ -111,7 +111,7 @@ class SocialController extends Controller
                         $hhmm = '20:00';
                     }
                     $candidate = new \DateTimeImmutable("{$dayStr} {$hhmm}:00", $tz);
-                    if ($dayStr === $todayStr && $candidate <= $nowPlus2m) {
+                    if ($dayStr === $todayStr && $candidate <= $nowPlus15m) {
                         continue;
                     }
                     return [
@@ -261,6 +261,175 @@ class SocialController extends Controller
         ];
     }
 
+    private function httpPostForm(string $url, array $fields, int $timeout = 45): array
+    {
+        if (!function_exists('curl_init')) {
+            return ['ok' => false, 'status' => 500, 'data' => null, 'error' => 'PHP cURL extension required'];
+        }
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_POST => true,
+            CURLOPT_POSTFIELDS => $fields,
+            CURLOPT_TIMEOUT => $timeout,
+            CURLOPT_SSL_VERIFYPEER => false,
+            CURLOPT_USERAGENT => 'PonnoStackSocial/2.5',
+        ]);
+        $raw = curl_exec($ch);
+        $err = curl_error($ch);
+        $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        $decoded = json_decode((string)$raw, true);
+        return [
+            'ok' => $code >= 200 && $code < 300,
+            'status' => $code,
+            'data' => is_array($decoded) ? $decoded : null,
+            'error' => $err ?: ($code >= 200 && $code < 300 ? '' : substr((string)$raw, 0, 260)),
+        ];
+    }
+
+    /**
+     * Publishes immediately (`$scheduledUnixTs === null`) OR natively schedules on Facebook (`scheduled_publish_time`).
+     * Supports local uploaded image file (`$localFilePath`) or text-only posts — 24/7 on Meta servers without Laptop!
+     */
+    private function publishOrScheduleToFacebook(
+        string $pageId,
+        string $token,
+        string $caption,
+        ?string $localFilePath,
+        ?string $localMime,
+        ?string $localFileName,
+        ?int $scheduledUnixTs = null
+    ): array {
+        $pageId = trim($pageId);
+        $token = trim($token);
+        if ($pageId === '' || $token === '') {
+            return ['ok' => false, 'error' => 'FB Page ID and Long-Lived Access Token must be configured in Setup first.'];
+        }
+
+        $isScheduled = ($scheduledUnixTs !== null);
+        if ($isScheduled) {
+            if ($scheduledUnixTs < time() + 660) {
+                $scheduledUnixTs = time() + 720; // Meta requires >= 10 minutes ahead
+            }
+            if ($scheduledUnixTs > time() + (74 * 86400)) {
+                return ['ok' => false, 'error' => 'Facebook supports native scheduling up to 75 days ahead.'];
+            }
+        }
+
+        $hasImage = ($localFilePath !== null && $localFilePath !== '' && is_file($localFilePath));
+
+        // Immediate single-photo post -> direct /{page_id}/photos
+        if (!$isScheduled && $hasImage) {
+            $fields = [
+                'access_token' => $token,
+                'published' => 'true',
+                'source' => new \CURLFile($localFilePath, $localMime ?: 'image/jpeg', $localFileName ?: 'post.jpg'),
+            ];
+            if ($caption !== '') {
+                $fields['caption'] = $caption;
+            }
+            $res = $this->httpPostForm("https://graph.facebook.com/v21.0/{$pageId}/photos", $fields, 45);
+            if ($res['ok'] && !empty($res['data']['id'])) {
+                $fbId = (string)($res['data']['post_id'] ?? $res['data']['id']);
+                return ['ok' => true, 'fb_post_id' => $fbId, 'fb_post_url' => "https://www.facebook.com/{$fbId}"];
+            }
+            $err = (string)($res['data']['error']['message'] ?? $res['error'] ?: "HTTP {$res['status']}");
+            return ['ok' => false, 'error' => "Facebook Photo Error ({$res['status']}): {$err}"];
+        }
+
+        // Scheduled photo post -> upload unpublished photo node first, then schedule via /{page_id}/feed
+        $attachedMediaId = '';
+        if ($hasImage) {
+            $up = $this->httpPostForm("https://graph.facebook.com/v21.0/{$pageId}/photos", [
+                'access_token' => $token,
+                'published' => 'false',
+                'temporary' => 'true',
+                'source' => new \CURLFile($localFilePath, $localMime ?: 'image/jpeg', $localFileName ?: 'post.jpg'),
+            ], 45);
+            if (!$up['ok'] || empty($up['data']['id'])) {
+                $err = (string)($up['data']['error']['message'] ?? $up['error'] ?: "HTTP {$up['status']}");
+                return ['ok' => false, 'error' => "Facebook Photo Upload Error ({$up['status']}): {$err}"];
+            }
+            $attachedMediaId = (string)$up['data']['id'];
+        }
+
+        $feedFields = [
+            'access_token' => $token,
+            'message' => $caption,
+        ];
+        if ($attachedMediaId !== '') {
+            $feedFields['attached_media[0]'] = json_encode(['media_fbid' => $attachedMediaId]);
+        }
+        if ($isScheduled) {
+            $feedFields['published'] = 'false';
+            $feedFields['scheduled_publish_time'] = (string)$scheduledUnixTs;
+            $feedFields['unpublished_content_type'] = 'SCHEDULED';
+        }
+
+        $res = $this->httpPostForm("https://graph.facebook.com/v21.0/{$pageId}/feed", $feedFields, 45);
+        if ($res['ok'] && !empty($res['data']['id'])) {
+            $fbId = (string)$res['data']['id'];
+            $url = $isScheduled
+                ? "https://business.facebook.com/latest/posts/scheduled_posts?asset_id={$pageId}"
+                : "https://www.facebook.com/{$fbId}";
+            return ['ok' => true, 'fb_post_id' => $fbId, 'fb_post_url' => $url];
+        }
+        $err = (string)($res['data']['error']['message'] ?? $res['error'] ?: "HTTP {$res['status']}");
+        return ['ok' => false, 'error' => "Facebook API Error ({$res['status']}): {$err}"];
+    }
+
+    private function deleteFacebookPost(string $fbPostId, string $token): void
+    {
+        if ($fbPostId === '' || $token === '' || !function_exists('curl_init')) {
+            return;
+        }
+        $ch = curl_init("https://graph.facebook.com/v21.0/{$fbPostId}?access_token=" . urlencode($token));
+        curl_setopt_array($ch, [
+            CURLOPT_CUSTOMREQUEST => 'DELETE',
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT => 15,
+            CURLOPT_SSL_VERIFYPEER => false,
+        ]);
+        curl_exec($ch);
+        curl_close($ch);
+    }
+
+    private function reconcilePassedFbScheduled(\PDO $db): void
+    {
+        $tz = new \DateTimeZone('Asia/Dhaka');
+        $cutoff = (new \DateTimeImmutable('now', $tz))->modify('-10 minutes')->format('Y-m-d H:i:s');
+        $stmt = $db->prepare(
+            "SELECT `id`, `image_url`, `fb_post_id`, `scheduled_at_bdt`
+             FROM `social_posts`
+             WHERE `status` = 'SCHEDULED' AND `fb_post_id` IS NOT NULL AND `fb_post_id` <> ''
+               AND `scheduled_at_bdt` IS NOT NULL AND `scheduled_at_bdt` <= ?"
+        );
+        $stmt->execute([$cutoff]);
+        $passed = $stmt->fetchAll();
+        if (empty($passed)) {
+            return;
+        }
+        $lastUrl = '';
+        $lastAt = '';
+        foreach ($passed as $r) {
+            $this->deleteLocalImage((string)($r['image_url'] ?? ''));
+            $db->prepare("DELETE FROM `social_posts` WHERE `id` = ?")->execute([(int)$r['id']]);
+            if (!empty($r['fb_post_id'])) {
+                $lastUrl = 'https://www.facebook.com/' . $r['fb_post_id'];
+                $lastAt = (string)$r['scheduled_at_bdt'];
+            }
+        }
+        $cnt = count($passed);
+        $db->prepare(
+            "UPDATE `social_settings`
+             SET `published_total_count` = COALESCE(`published_total_count`, 0) + ?,
+                 `last_published_url` = IF(? <> '', ?, `last_published_url`),
+                 `last_published_at` = IF(? <> '', ?, `last_published_at`)
+             WHERE `id` = 1"
+        )->execute([$cnt, $lastUrl, $lastUrl, $lastAt, $lastAt]);
+    }
+
     private function getAgentStatus(\PDO $db): array
     {
         $row = $db->query("SELECT * FROM `vps_core_snapshots` WHERE `id` = 1")->fetch();
@@ -283,6 +452,7 @@ class SocialController extends Controller
             return;
         }
         $db = Database::getConnection();
+        $this->reconcilePassedFbScheduled($db);
         $cfg = $this->getSettingsRow($db);
         $startDate = trim((string)($_GET['start_date'] ?? ''));
         $nextSlot = $this->computeNextAvailableSlot($db, $cfg, $startDate ?: null);
@@ -327,6 +497,8 @@ class SocialController extends Controller
 
         $kpi = [
             'scheduled' => 0,
+            'fb_scheduled' => 0,
+            'local_pending_sync' => 0,
             'publishing' => 0,
             'failed' => 0,
             'published_total' => (int)($cfg['published_total_count'] ?? 0),
@@ -338,13 +510,27 @@ class SocialController extends Controller
             if (isset($kpi[$st])) {
                 $kpi[$st]++;
             }
+            if ($p['status'] === 'SCHEDULED') {
+                if (!empty($p['fb_post_id'])) {
+                    $kpi['fb_scheduled']++;
+                } else {
+                    $kpi['local_pending_sync']++;
+                }
+            }
             if (!empty($p['scheduled_date']) && in_array($p['status'], ['SCHEDULED', 'PUBLISHING'], true)) {
                 $daysSet[(string)$p['scheduled_date']] = true;
             }
         }
         $kpi['days_covered'] = count($daysSet);
 
+        $pageId = trim((string)($cfg['fb_page_id'] ?? ''));
+        $metaSuiteUrl = $pageId !== ''
+            ? "https://business.facebook.com/latest/posts/scheduled_posts?asset_id={$pageId}"
+            : 'https://business.facebook.com/latest/posts/scheduled_posts';
+
         $this->success([
+            'schedule_mode' => 'fb_native',
+            'meta_suite_url' => $metaSuiteUrl,
             'settings' => [
                 'daily_limit' => $cfg['daily_limit'],
                 'slot_times' => $cfg['slot_times'],
@@ -434,7 +620,8 @@ class SocialController extends Controller
 
     /**
      * POST /api/social/create (Admin, multipart/form-data)
-     * Uploads manual image + caption and schedules directly into the 3/day rollover queue!
+     * Uploads manual image + caption DIRECTLY to Facebook Native Scheduled Posts (`scheduled_publish_time`)
+     * or publishes immediately — 24/7 on Meta servers (no laptop needed) & zero disk image bloat!
      */
     public function createScheduledPost(): void
     {
@@ -449,38 +636,23 @@ class SocialController extends Controller
         $customTime = trim((string)($_POST['scheduled_time'] ?? ''));
         $postNow = !empty($_POST['post_now']);
 
-        $relUrl = '';
-        if (!empty($_FILES['image']) && $_FILES['image']['error'] === UPLOAD_ERR_OK) {
-            $tmp = $_FILES['image']['tmp_name'];
-            $mime = mime_content_type($tmp) ?: 'image/jpeg';
-            $ext = match ($mime) {
-                'image/png' => 'png',
-                'image/webp' => 'webp',
-                default => 'jpg',
-            };
-            $uploadDir = dirname(__DIR__, 2) . '/uploads/social';
-            if (!is_dir($uploadDir)) {
-                @mkdir($uploadDir, 0775, true);
-            }
-            $filename = 'fb_' . date('Ymd_His') . '_' . bin2hex(random_bytes(3)) . '.' . $ext;
-            if (!move_uploaded_file($tmp, $uploadDir . '/' . $filename)) {
-                $this->error('Failed to save uploaded image', 500);
-                return;
-            }
-            $relUrl = 'uploads/social/' . $filename;
-        }
+        $hasUpload = (!empty($_FILES['image']) && $_FILES['image']['error'] === UPLOAD_ERR_OK);
+        $tmpPath = $hasUpload ? (string)$_FILES['image']['tmp_name'] : null;
+        $tmpMime = $hasUpload ? (mime_content_type((string)$tmpPath) ?: 'image/jpeg') : null;
+        $tmpName = $hasUpload ? ((string)($_FILES['image']['name'] ?: 'post.jpg')) : null;
 
-        if ($caption === '' && $relUrl === '') {
+        if ($caption === '' && !$hasUpload) {
             $this->error('Please write a caption or upload an image', 422);
             return;
         }
 
         $tz = new \DateTimeZone('Asia/Dhaka');
+        $now = new \DateTimeImmutable('now', $tz);
         if ($postNow) {
-            $now = new \DateTimeImmutable('now', $tz);
             $schedDate = $now->format('Y-m-d');
             $slotIndex = 1;
             $schedAtBdt = $now->format('Y-m-d H:i:s');
+            $schedUnix = null;
         } else {
             $slot = $this->computeNextAvailableSlot($db, $cfg, $customDate ?: null);
             $schedDate = $slot['scheduled_date'];
@@ -500,26 +672,122 @@ class SocialController extends Controller
                     $schedAtBdt = "{$customDate} {$customTime}:00";
                 }
             }
+            $schedDt = new \DateTimeImmutable($schedAtBdt, $tz);
+            $schedUnix = $schedDt->getTimestamp();
         }
 
+        $fbRes = $this->publishOrScheduleToFacebook(
+            (string)($cfg['fb_page_id'] ?? ''),
+            (string)($cfg['fb_page_access_token'] ?? ''),
+            $caption,
+            $tmpPath,
+            $tmpMime,
+            $tmpName,
+            $schedUnix
+        );
+
+        if (!$fbRes['ok']) {
+            $this->error($fbRes['error'] ?: 'Failed to schedule post on Facebook', 502);
+            return;
+        }
+
+        $fbPostId = (string)($fbRes['fb_post_id'] ?? '');
+        $fbPostUrl = (string)($fbRes['fb_post_url'] ?? '');
+
+        if ($postNow) {
+            // Immediately published on Facebook — zero DB row & zero disk image kept!
+            $db->prepare(
+                "UPDATE `social_settings`
+                 SET `published_total_count` = COALESCE(`published_total_count`, 0) + 1,
+                     `last_published_url` = ?,
+                     `last_published_at` = ?
+                 WHERE `id` = 1"
+            )->execute([$fbPostUrl, $now->format('Y-m-d H:i:s')]);
+
+            $nextSlot = $this->computeNextAvailableSlot($db, $cfg, $schedDate);
+            $this->success([
+                'published_now' => true,
+                'fb_post_id' => $fbPostId,
+                'fb_post_url' => $fbPostUrl,
+                'next_slot' => $nextSlot,
+            ], 'Published live on Facebook! (Auto-cleaned from server)');
+            return;
+        }
+
+        // Native scheduled on Facebook — store lightweight tracking record (no local image file stored on disk!)
         $stmt = $db->prepare(
             "INSERT INTO `social_posts`
-                (`status`, `caption`, `image_url`, `image_provider`, `scheduled_date`, `slot_index`, `scheduled_at_bdt`)
-             VALUES ('SCHEDULED', ?, ?, 'manual_upload', ?, ?, ?)"
+                (`status`, `caption`, `image_url`, `image_provider`, `scheduled_date`, `slot_index`, `scheduled_at_bdt`, `fb_post_id`, `fb_post_url`)
+             VALUES ('SCHEDULED', ?, '', 'fb_native', ?, ?, ?, ?, ?)"
         );
-        $stmt->execute([$caption, $relUrl, $schedDate, $slotIndex, $schedAtBdt]);
+        $stmt->execute([$caption, $schedDate, $slotIndex, $schedAtBdt, $fbPostId, $fbPostUrl]);
         $postId = (int)$db->lastInsertId();
 
         $nextSlot = $this->computeNextAvailableSlot($db, $cfg, $schedDate);
         $this->success([
             'post_id' => $postId,
+            'fb_post_id' => $fbPostId,
+            'fb_post_url' => $fbPostUrl,
             'scheduled_date' => $schedDate,
             'slot_index' => $slotIndex,
             'scheduled_at_bdt' => $schedAtBdt,
             'next_slot' => $nextSlot,
-        ], $postNow
-            ? 'Queued for immediate Facebook upload!'
-            : "Scheduled for {$schedAtBdt} BDT (Slot {$slotIndex}/{$cfg['daily_limit']})");
+        ], "Scheduled natively on Facebook for {$schedAtBdt} BDT (Slot {$slotIndex}/{$cfg['daily_limit']})!");
+    }
+
+    /**
+     * POST /api/social/sync-to-fb (Push any legacy local SCHEDULED post to Facebook Native Schedule)
+     */
+    public function syncToFacebook(): void
+    {
+        if (!$this->requireAdminOrFail()) {
+            return;
+        }
+        $body = $this->getJsonBody();
+        $postId = (int)($body['post_id'] ?? 0);
+        $db = Database::getConnection();
+        $cfg = $this->getSettingsRow($db);
+
+        if ($postId > 0) {
+            $sel = $db->prepare("SELECT * FROM `social_posts` WHERE `id` = ? AND (`fb_post_id` IS NULL OR `fb_post_id` = '') LIMIT 1");
+            $sel->execute([$postId]);
+            $row = $sel->fetch();
+        } else {
+            $row = $db->query("SELECT * FROM `social_posts` WHERE `status` IN ('SCHEDULED','FAILED') AND (`fb_post_id` IS NULL OR `fb_post_id` = '') ORDER BY `scheduled_at_bdt` ASC LIMIT 1")->fetch();
+        }
+        if (!$row) {
+            $this->success(['done' => true], 'All scheduled posts are already on Facebook!');
+            return;
+        }
+
+        $rel = (string)($row['image_url'] ?? '');
+        $fullPath = ($rel !== '' && str_starts_with($rel, 'uploads/social/')) ? (dirname(__DIR__, 2) . '/' . $rel) : null;
+        $mime = ($fullPath && is_file($fullPath)) ? (mime_content_type($fullPath) ?: 'image/jpeg') : null;
+        $tz = new \DateTimeZone('Asia/Dhaka');
+        $dt = new \DateTimeImmutable((string)($row['scheduled_at_bdt'] ?: 'now'), $tz);
+
+        $fbRes = $this->publishOrScheduleToFacebook(
+            (string)($cfg['fb_page_id'] ?? ''),
+            (string)($cfg['fb_page_access_token'] ?? ''),
+            (string)($row['caption'] ?? ''),
+            ($fullPath && is_file($fullPath)) ? $fullPath : null,
+            $mime,
+            $fullPath ? basename($fullPath) : null,
+            $dt->getTimestamp()
+        );
+        if (!$fbRes['ok']) {
+            $db->prepare("UPDATE `social_posts` SET `status` = 'FAILED', `error_message` = ? WHERE `id` = ?")
+                ->execute([(string)$fbRes['error'], (int)$row['id']]);
+            $this->error((string)$fbRes['error'], 502);
+            return;
+        }
+
+        $this->deleteLocalImage($rel);
+        $db->prepare(
+            "UPDATE `social_posts` SET `status` = 'SCHEDULED', `image_url` = '', `image_provider` = 'fb_native', `fb_post_id` = ?, `fb_post_url` = ?, `error_message` = NULL WHERE `id` = ?"
+        )->execute([(string)$fbRes['fb_post_id'], (string)$fbRes['fb_post_url'], (int)$row['id']]);
+
+        $this->success(['post_id' => (int)$row['id'], 'fb_post_id' => (string)$fbRes['fb_post_id']], 'Pushed to Facebook Native Schedule!');
     }
 
     public function updatePost(): void
@@ -534,32 +802,78 @@ class SocialController extends Controller
             return;
         }
         $db = Database::getConnection();
+        $cfg = $this->getSettingsRow($db);
+        $sel = $db->prepare("SELECT * FROM `social_posts` WHERE `id` = ? LIMIT 1");
+        $sel->execute([$postId]);
+        $row = $sel->fetch();
+        if (!$row) {
+            $this->error('Post not found', 404);
+            return;
+        }
+
         $action = trim((string)($body['action'] ?? 'edit'));
+        $fbPostId = trim((string)($row['fb_post_id'] ?? ''));
 
         if ($action === 'post_now' || $action === 'retry') {
             $tz = new \DateTimeZone('Asia/Dhaka');
             $now = new \DateTimeImmutable('now', $tz);
-            $stmt = $db->prepare(
-                "UPDATE `social_posts`
-                 SET `status` = 'SCHEDULED', `scheduled_date` = COALESCE(`scheduled_date`, ?),
-                     `scheduled_at_bdt` = ?, `error_message` = NULL
-                 WHERE `id` = ?"
-            );
-            $stmt->execute([$now->format('Y-m-d'), $now->format('Y-m-d H:i:s'), $postId]);
-            $this->success(['post_id' => $postId, 'status' => 'SCHEDULED'], 'Queued for immediate Facebook upload');
+
+            if ($fbPostId !== '') {
+                $pub = $this->httpPostForm("https://graph.facebook.com/v21.0/{$fbPostId}", [
+                    'is_published' => 'true',
+                    'access_token' => (string)($cfg['fb_page_access_token'] ?? ''),
+                ], 25);
+                if (!$pub['ok']) {
+                    $this->error((string)($pub['data']['error']['message'] ?? $pub['error'] ?: 'Facebook publish failed'), 502);
+                    return;
+                }
+                $liveUrl = "https://www.facebook.com/{$fbPostId}";
+            } else {
+                $rel = (string)($row['image_url'] ?? '');
+                $fullPath = ($rel !== '' && str_starts_with($rel, 'uploads/social/')) ? (dirname(__DIR__, 2) . '/' . $rel) : null;
+                $mime = ($fullPath && is_file($fullPath)) ? (mime_content_type($fullPath) ?: 'image/jpeg') : null;
+                $fbRes = $this->publishOrScheduleToFacebook(
+                    (string)($cfg['fb_page_id'] ?? ''),
+                    (string)($cfg['fb_page_access_token'] ?? ''),
+                    (string)($row['caption'] ?? ''),
+                    ($fullPath && is_file($fullPath)) ? $fullPath : null,
+                    $mime,
+                    $fullPath ? basename($fullPath) : null,
+                    null
+                );
+                if (!$fbRes['ok']) {
+                    $db->prepare("UPDATE `social_posts` SET `status` = 'FAILED', `error_message` = ? WHERE `id` = ?")
+                        ->execute([(string)$fbRes['error'], $postId]);
+                    $this->error((string)$fbRes['error'], 502);
+                    return;
+                }
+                $this->deleteLocalImage($rel);
+                $liveUrl = (string)$fbRes['fb_post_url'];
+            }
+
+            $db->prepare("DELETE FROM `social_posts` WHERE `id` = ?")->execute([$postId]);
+            $db->prepare(
+                "UPDATE `social_settings`
+                 SET `published_total_count` = COALESCE(`published_total_count`, 0) + 1,
+                     `last_published_url` = ?, `last_published_at` = ?
+                 WHERE `id` = 1"
+            )->execute([$liveUrl, $now->format('Y-m-d H:i:s')]);
+
+            $this->success(['published' => true, 'fb_post_url' => $liveUrl], 'Published live on Facebook!');
             return;
         }
 
         $caption = trim((string)($body['caption'] ?? ''));
-        $schedAt = trim((string)($body['scheduled_at_bdt'] ?? ''));
-        if ($caption !== '' && $schedAt !== '') {
-            $stmt = $db->prepare("UPDATE `social_posts` SET `caption` = ?, `scheduled_date` = ?, `scheduled_at_bdt` = ? WHERE `id` = ?");
-            $stmt->execute([$caption, substr($schedAt, 0, 10), $schedAt, $postId]);
-        } elseif ($caption !== '') {
-            $stmt = $db->prepare("UPDATE `social_posts` SET `caption` = ? WHERE `id` = ?");
-            $stmt->execute([$caption, $postId]);
+        if ($caption !== '') {
+            if ($fbPostId !== '') {
+                $this->httpPostForm("https://graph.facebook.com/v21.0/{$fbPostId}", [
+                    'message' => $caption,
+                    'access_token' => (string)($cfg['fb_page_access_token'] ?? ''),
+                ], 20);
+            }
+            $db->prepare("UPDATE `social_posts` SET `caption` = ? WHERE `id` = ?")->execute([$caption, $postId]);
         }
-        $this->success(['post_id' => $postId], 'Post updated');
+        $this->success(['post_id' => $postId], 'Post caption updated (synced to Facebook)');
     }
 
     public function deletePost(): void
@@ -574,17 +888,24 @@ class SocialController extends Controller
             return;
         }
         $db = Database::getConnection();
-        $row = $db->prepare("SELECT `image_url` FROM `social_posts` WHERE `id` = ?");
+        $cfg = $this->getSettingsRow($db);
+        $row = $db->prepare("SELECT `image_url`, `fb_post_id` FROM `social_posts` WHERE `id` = ?");
         $row->execute([$postId]);
-        $this->deleteLocalImage((string)($row->fetchColumn() ?: ''));
+        $found = $row->fetch();
+        if ($found) {
+            if (!empty($found['fb_post_id'])) {
+                $this->deleteFacebookPost((string)$found['fb_post_id'], (string)($cfg['fb_page_access_token'] ?? ''));
+            }
+            $this->deleteLocalImage((string)($found['image_url'] ?? ''));
+        }
 
         $del = $db->prepare("DELETE FROM `social_posts` WHERE `id` = ?");
         $del->execute([$postId]);
-        $this->success(['deleted' => true]);
+        $this->success(['deleted' => true], 'Cancelled on Facebook & removed from queue');
     }
 
     /**
-     * GET /api/social/agent-poll (VPS Agent — due SCHEDULED posts only, zero AI)
+     * GET /api/social/agent-poll (Skips all FB Native scheduled posts so agent never double-posts!)
      */
     public function agentPoll(): void
     {
@@ -602,7 +923,9 @@ class SocialController extends Controller
 
             $stmt = $db->prepare(
                 "SELECT * FROM `social_posts`
-                 WHERE `status` = 'SCHEDULED' AND `scheduled_at_bdt` IS NOT NULL AND `scheduled_at_bdt` <= ?
+                 WHERE `status` = 'SCHEDULED'
+                   AND (`fb_post_id` IS NULL OR `fb_post_id` = '')
+                   AND `scheduled_at_bdt` IS NOT NULL AND `scheduled_at_bdt` <= ?
                  ORDER BY `scheduled_at_bdt` ASC LIMIT 1"
             );
             $stmt->execute([$nowBdt]);

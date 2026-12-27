@@ -657,11 +657,15 @@ https://demo.ponnostack.shop
     <!-- Compact Top Bar -->
     <div class="flex flex-wrap items-center justify-between gap-2.5">
       <div>
-        <h1 class="text-lg font-extrabold text-slate-900">Dept 2 · Facebook Auto-Scheduler</h1>
-        <p class="text-[11px] text-slate-500">Manual image + caption · 3 posts/day unlimited · auto-deletes after FB publish.</p>
+        <h1 class="text-lg font-extrabold text-slate-900">Dept 2 · Facebook Native Auto-Scheduler</h1>
+        <p class="text-[11px] text-slate-500">Schedules directly on Facebook 24/7 (no laptop needed) · 3 posts/day · zero disk image storage.</p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <span id="social-fb-pill" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">FB Page: Not Configured</span>
+        <a id="soc-meta-suite-btn" href="https://business.facebook.com/latest/posts/scheduled_posts" target="_blank"
+           class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold flex items-center gap-1.5 shadow-2xs">
+          <i data-lucide="external-link" class="w-3.5 h-3.5"></i> FB Scheduled
+        </a>
         <button type="button" onclick="toggleSocialSettings()" class="px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-[11px] font-bold text-slate-700 flex items-center gap-1.5 shadow-2xs cursor-pointer">
           <i data-lucide="settings-2" class="w-3.5 h-3.5"></i> Setup
         </button>
@@ -689,9 +693,9 @@ https://demo.ponnostack.shop
 
       <div class="lg:col-span-5 bg-white px-3.5 py-2.5 rounded-xl border border-slate-200 shadow-2xs flex items-center justify-between gap-2.5">
         <div class="min-w-0">
-          <div class="text-[10px] font-bold uppercase text-slate-400">VPS Agent</div>
-          <div id="soc-agent-badge" class="text-xs font-extrabold text-slate-700 mt-0.5 truncate">Checking...</div>
-          <div id="soc-auto-pub-badge" class="text-[10px] text-slate-500 truncate">Auto-Publish: ON · Auto-Delete: ON</div>
+          <div class="text-[10px] font-bold uppercase text-slate-400">24/7 Schedule Mode</div>
+          <div id="soc-agent-badge" class="text-xs font-extrabold text-emerald-700 mt-0.5 truncate">🟢 Facebook Native (No Laptop)</div>
+          <div id="soc-auto-pub-badge" class="text-[10px] text-slate-500 truncate">Direct Meta Schedule · Zero Disk Storage</div>
         </div>
         <div class="flex items-center gap-1.5 text-center shrink-0">
           <div class="px-2.5 py-1 rounded-lg bg-indigo-50 border border-indigo-100">
@@ -1734,9 +1738,13 @@ async function loadSocialOverview(forceSlotUpdate = false) {
 
     const agBadge = document.getElementById('soc-agent-badge');
     if (agBadge) {
-      agBadge.textContent = agInfo.agent_online ? `🟢 ONLINE (v${agInfo.agent_version || '-'})` : '🔴 OFFLINE';
-      agBadge.className = `text-sm font-extrabold mt-0.5 ${agInfo.agent_online ? 'text-emerald-700' : 'text-rose-600'}`;
-      document.getElementById('soc-auto-pub-badge').textContent = `Auto-Publish: ${d.settings?.auto_publish_enabled ? 'ON' : 'PAUSED'} · Auto-Delete Published: ON`;
+      agBadge.textContent = '🟢 Facebook Native 24/7 (No Laptop)';
+      agBadge.className = 'text-xs font-extrabold mt-0.5 text-emerald-700 truncate';
+      document.getElementById('soc-auto-pub-badge').textContent = 'Direct Meta Schedule · Zero Disk Storage';
+    }
+    const suiteBtn = document.getElementById('soc-meta-suite-btn');
+    if (suiteBtn && d.meta_suite_url) {
+      suiteBtn.href = d.meta_suite_url;
     }
 
     if (!socialState.settingsLoaded && d.settings) {
@@ -1779,30 +1787,46 @@ function renderSocialPostsList() {
     FAILED: 'bg-rose-100 text-rose-800',
   };
 
-  box.innerHTML = rows.map(p => `
-    <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/60 flex flex-col sm:flex-row gap-3.5 items-start">
-      <div class="w-20 h-20 rounded-xl bg-white border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center">
+  box.innerHTML = rows.map(p => {
+    const isNative = !!(p.fb_post_id && String(p.fb_post_id).trim() !== '');
+    const badgeHtml = isNative
+      ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200">✅ FB NATIVE SCHEDULED</span>`
+      : `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${badgeMap[p.status] || 'bg-slate-100'}">${p.status === 'SCHEDULED' ? '⏳ PUSH TO FB' : p.status}</span>`;
+    return `
+    <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/60 flex flex-col sm:flex-row gap-3 items-start">
+      <div class="w-16 h-16 rounded-xl bg-white border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center">
         ${p.image_full_url
           ? `<img src="${p.image_full_url}" class="w-full h-full object-cover" loading="lazy">`
-          : '<span class="text-[10px] text-slate-400">Text Only</span>'}
+          : (isNative ? '<span class="text-[10px] font-extrabold text-blue-600 text-center px-1">On Meta<br>Cloud</span>' : '<span class="text-[10px] text-slate-400">Text Only</span>')}
       </div>
-      <div class="flex-1 min-w-0 space-y-1.5">
+      <div class="flex-1 min-w-0 space-y-1">
         <div class="flex flex-wrap items-center gap-2">
-          <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${badgeMap[p.status] || 'bg-slate-100'}">${p.status}</span>
+          ${badgeHtml}
           ${p.scheduled_at_bdt
             ? `<span class="text-[11px] font-bold text-slate-700">📅 ${p.scheduled_at_bdt} BDT (Slot ${p.slot_index}/${socialState.settings?.daily_limit || 3})</span>`
             : ''}
+          ${p.fb_post_url ? `<a href="${p.fb_post_url}" target="_blank" class="text-[10px] font-extrabold text-blue-600 hover:underline">Meta Suite &nearr;</a>` : ''}
         </div>
         <div class="text-xs text-slate-700 whitespace-pre-line line-clamp-3">${(p.caption || '(Image-only post)').replace(/</g, '&lt;')}</div>
         ${p.error_message ? `<div class="text-[11px] text-rose-700 bg-rose-50 px-2.5 py-1 rounded-lg border border-rose-200">${p.error_message.replace(/</g, '&lt;')}</div>` : ''}
       </div>
       <div class="flex sm:flex-col gap-1.5 shrink-0 text-[11px] font-bold">
-        <button onclick="socialPostAction(${p.id}, '${p.status === 'FAILED' ? 'retry' : 'post_now'}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-700 text-white hover:bg-emerald-800">${p.status === 'FAILED' ? 'Retry Now' : 'Post Now'}</button>
-        <button onclick="editSocialCaption(${p.id})" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-700 hover:bg-slate-100">Edit Text</button>
-        <button onclick="deleteSocialPost(${p.id})" class="px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100">Delete</button>
+        ${!isNative ? `<button onclick="syncPonnoSocialToFb(${p.id})" class="px-2.5 py-1 rounded-lg bg-blue-600 text-white hover:bg-blue-700 cursor-pointer">Push to FB</button>` : ''}
+        <button onclick="socialPostAction(${p.id}, '${p.status === 'FAILED' ? 'retry' : 'post_now'}')" class="px-2.5 py-1 rounded-lg bg-emerald-700 text-white hover:bg-emerald-800 cursor-pointer">Post Now</button>
+        <button onclick="editSocialCaption(${p.id})" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 cursor-pointer">Edit</button>
+        <button onclick="deleteSocialPost(${p.id})" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 cursor-pointer">Delete</button>
       </div>
-    </div>
-  `).join('');
+    </div>`;
+  }).join('');
+}
+
+async function syncPonnoSocialToFb(postId) {
+  toast('Pushing to Facebook Native Schedule...');
+  const res = await fetch(`${API}/social/sync-to-fb`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ post_id: postId })
+  }).then(r => r.json());
+  if (res.success) { toast(res.message || 'Scheduled natively on Facebook!'); loadSocialOverview(false); }
+  else toast(res.message || 'Failed to push to Facebook', 'err');
 }
 
 async function verifySocialFb() {
@@ -1858,7 +1882,13 @@ async function saveSocialSettings() {
   }
 }
 
+let socialActionLocked = false;
+
 async function submitManualSocialPost(postNow) {
+  if (socialActionLocked) {
+    toast('Please wait — current post is still scheduling on Facebook...', 'err');
+    return;
+  }
   const caption = document.getElementById('soc-manual-caption').value.trim();
   const fileInput = document.getElementById('soc-manual-file');
   const chosenFile = socialPastedFile || (fileInput.files && fileInput.files[0]) || null;
@@ -1867,8 +1897,14 @@ async function submitManualSocialPost(postNow) {
     return;
   }
 
-  const btn = document.getElementById(postNow ? 'btn-soc-postnow' : 'btn-soc-schedule');
-  setBtnLoading(btn, true, postNow ? 'Posting...' : 'Scheduling...');
+  socialActionLocked = true;
+  const activeBtn = document.getElementById(postNow ? 'btn-soc-postnow' : 'btn-soc-schedule');
+  const otherBtn = document.getElementById(postNow ? 'btn-soc-schedule' : 'btn-soc-postnow');
+  setBtnLoading(activeBtn, true, postNow ? 'Posting to FB...' : 'Scheduling on FB...');
+  if (otherBtn) {
+    otherBtn.disabled = true;
+    otherBtn.classList.add('opacity-50', 'pointer-events-none');
+  }
 
   try {
     const fd = new FormData();
@@ -1880,19 +1916,24 @@ async function submitManualSocialPost(postNow) {
 
     const res = await fetch(`${API}/social/create`, { method: 'POST', body: fd }).then(r => r.json());
     if (res.success) {
-      toast(res.message || (postNow ? 'Queued for immediate Facebook publish!' : 'Scheduled! Ready for next post.'));
+      toast(res.message || (postNow ? 'Published live on Facebook!' : 'Scheduled on Facebook! Ready for next post.'));
       document.getElementById('soc-manual-caption').value = '';
       const cc = document.getElementById('soc-caption-chars');
       if (cc) cc.textContent = '0 chars';
       clearManualSocialImage();
       await loadSocialOverview(true);
     } else {
-      toast(res.message || 'Failed to schedule post', 'err');
+      toast(res.message || 'Failed to schedule post on Facebook — please retry', 'err');
     }
   } catch (e) {
     toast('Upload failed — please check connection and retry', 'err');
   } finally {
-    setBtnLoading(btn, false);
+    socialActionLocked = false;
+    setBtnLoading(activeBtn, false);
+    if (otherBtn) {
+      otherBtn.disabled = false;
+      otherBtn.classList.remove('opacity-50', 'pointer-events-none');
+    }
   }
 }
 
