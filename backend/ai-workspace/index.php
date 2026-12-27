@@ -652,18 +652,51 @@ https://demo.ponnostack.shop
     </div>
   </section>
 
-  <!-- ==================== DEPT 2 · FB AUTO-POSTER ==================== -->
+  <!-- ==================== DEPT 2 · FB AUTO-POSTER (MANUAL, NO AI) ==================== -->
   <section id="tab-social" class="tab-pane space-y-5">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h1 class="text-xl font-extrabold text-slate-900">Dept 2 · Facebook Page Auto-Poster</h1>
-        <p class="text-xs text-slate-500 mt-0.5">Generate marketing images + captions with Gemini, schedule 3 posts/day (auto next-day rollover), and monitor automatic FB uploads.</p>
+        <h1 class="text-xl font-extrabold text-slate-900">Dept 2 · Facebook Page Auto-Scheduler</h1>
+        <p class="text-xs text-slate-500 mt-0.5">Upload your own image + write caption, auto-schedule 3 posts/day for unlimited days, and auto-delete from DB once published on Facebook.</p>
       </div>
       <div class="flex items-center gap-2">
         <span id="social-fb-pill" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200">FB Page: Not Configured</span>
         <button onclick="toggleSocialSettings()" class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-xs font-bold text-slate-700 flex items-center gap-1.5 shadow-xs">
-          <i data-lucide="settings-2" class="w-3.5 h-3.5"></i> Universal Prompt &amp; FB Setup
+          <i data-lucide="settings-2" class="w-3.5 h-3.5"></i> FB Page &amp; Time Slots Setup
         </button>
+      </div>
+    </div>
+
+    <!-- Live Connection Badges Strip: Facebook Page Info + VPS Agent -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+      <div class="lg:col-span-8 bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div id="soc-fb-avatar" class="w-11 h-11 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-700 font-extrabold text-sm shrink-0 overflow-hidden">
+            FB
+          </div>
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span id="soc-fb-status-badge" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-50 text-amber-800 border border-amber-200">Not Connected</span>
+              <a id="soc-fb-page-link" href="#" target="_blank" class="hidden text-xs font-extrabold text-slate-900 hover:text-emerald-700 truncate"></a>
+            </div>
+            <div id="soc-fb-meta" class="text-[11px] text-slate-500 mt-0.5 truncate">Open Setup to add your PonnoStack Facebook Page ID &amp; Access Token</div>
+            <div id="soc-fb-token-meta" class="text-[10px] text-slate-400 mt-0.5"></div>
+          </div>
+        </div>
+        <button onclick="verifySocialFb()" id="btn-verify-fb" class="px-3.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 text-[11px] font-bold shrink-0">
+          Verify FB
+        </button>
+      </div>
+
+      <div class="lg:col-span-4 bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between gap-3">
+        <div>
+          <div class="text-[10px] font-bold uppercase text-slate-400">VPS Auto-Publisher Agent</div>
+          <div id="soc-agent-badge" class="text-sm font-extrabold text-slate-700 mt-0.5">Checking...</div>
+          <div id="soc-auto-pub-badge" class="text-[11px] text-slate-500 mt-0.5">Auto-Publish: ON · Auto-Delete Published: ON</div>
+        </div>
+        <span class="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700 shrink-0">
+          <i data-lucide="send" class="w-5 h-5"></i>
+        </span>
       </div>
     </div>
 
@@ -672,53 +705,38 @@ https://demo.ponnostack.shop
       <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
         <div class="text-[10px] font-bold uppercase text-indigo-700">Scheduled Queue</div>
         <div id="soc-kpi-sched" class="text-2xl font-extrabold text-slate-900 mt-1">0</div>
-        <div class="text-[11px] text-slate-400">Waiting for auto-upload</div>
+        <div id="soc-kpi-days" class="text-[11px] text-slate-400">0 days scheduled</div>
       </div>
       <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-        <div class="text-[10px] font-bold uppercase text-emerald-700">Published on FB</div>
+        <div class="text-[10px] font-bold uppercase text-emerald-700">Published &amp; Cleaned</div>
         <div id="soc-kpi-pub" class="text-2xl font-extrabold text-emerald-700 mt-1">0</div>
-        <div class="text-[11px] text-slate-400">Live on PonnoStack Page</div>
+        <div id="soc-kpi-last-pub" class="text-[11px] text-slate-400 truncate">Auto-removed from DB after FB post</div>
       </div>
       <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
         <div class="text-[10px] font-bold uppercase text-rose-600">Failed / Retry</div>
         <div id="soc-kpi-fail" class="text-2xl font-extrabold text-rose-600 mt-1">0</div>
-        <div class="text-[11px] text-slate-400">Needs attention</div>
+        <div class="text-[11px] text-slate-400">Kept for retry if error occurs</div>
       </div>
       <div class="bg-white p-4 rounded-2xl border border-emerald-200 bg-emerald-50/40 shadow-xs">
         <div class="text-[10px] font-bold uppercase text-emerald-800">Daily Limit Rule</div>
         <div id="soc-kpi-limit" class="text-2xl font-extrabold text-emerald-900 mt-1">3 / day</div>
-        <div class="text-[11px] text-emerald-700">Auto rolls to next day after 3</div>
+        <div class="text-[11px] text-emerald-700">Unlimited days · auto rolls to next day</div>
       </div>
     </div>
 
-    <!-- Collapsible Universal Presets & Facebook Page Settings -->
+    <!-- Collapsible FB Page & Time Slots Settings -->
     <div id="social-settings-card" class="hidden bg-white p-5 rounded-2xl border-2 border-slate-200 shadow-xs space-y-4">
       <div class="flex items-center justify-between border-b border-slate-100 pb-3">
         <div>
-          <h2 class="text-sm font-extrabold text-slate-900">Universal Presets (Caption + Image Design) &amp; Facebook Page Setup</h2>
-          <p class="text-[11px] text-slate-500">Set your default Caption style, Image Design/Brand preset, Default Layout, 3 daily time slots, and FB Graph API credentials.</p>
+          <h2 class="text-sm font-extrabold text-slate-900">Facebook Page &amp; Daily Schedule Setup</h2>
+          <p class="text-[11px] text-slate-500">Configure your Facebook Page ID, Long-Lived Access Token, daily limit (3/day), and posting times (BDT).</p>
         </div>
         <button onclick="toggleSocialSettings()" class="text-xs text-slate-400 hover:text-slate-700 font-bold">Close &times;</button>
       </div>
 
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
         <div>
-          <label class="block text-xs font-bold text-slate-700 mb-1">1. Universal Caption / Article Preset (Tone, Hook, CTA, Hashtags)</label>
-          <textarea id="soc-caption-prompt" rows="4" class="w-full border border-slate-300 rounded-xl p-3 text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-emerald-500/30"></textarea>
-        </div>
-        <div>
-          <label class="block text-xs font-bold text-slate-700 mb-1">2. Universal Image Design &amp; Brand Preset (Colors, Typography, Style)</label>
-          <textarea id="soc-image-design-prompt" rows="4" class="w-full border border-slate-300 rounded-xl p-3 text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-emerald-500/30"></textarea>
-        </div>
-      </div>
-
-      <div class="grid grid-cols-1 md:grid-cols-5 gap-3">
-        <div>
-          <label class="block text-xs font-bold text-slate-700 mb-1">Default Image Layout Preset</label>
-          <select id="soc-default-preset" class="w-full border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-bold bg-white"></select>
-        </div>
-        <div>
-          <label class="block text-xs font-bold text-slate-700 mb-1">Daily Limit</label>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Posts Per Day</label>
           <input id="soc-daily-limit" type="number" min="1" max="10" value="3" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold">
         </div>
         <div>
@@ -749,144 +767,100 @@ https://demo.ponnostack.shop
       <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
         <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
           <input id="soc-auto-publish" type="checkbox" checked class="rounded border-slate-300 accent-emerald-600">
-          Auto-Publish due scheduled posts via PonnoStack Agent
+          Auto-Publish due scheduled posts via PonnoStack Agent (auto-deletes from DB after publish)
         </label>
         <button onclick="saveSocialSettings()" class="px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-xs">
-          Save Presets &amp; Settings
+          Save &amp; Verify FB
         </button>
       </div>
     </div>
 
-    <!-- Step-by-Step "Next -> Next" Batch Creator Wizard -->
+    <!-- Manual Post Uploader & Unlimited Batch Scheduler ("Next -> Next") -->
     <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
         <div>
           <div class="flex items-center gap-2">
-            <span class="px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-800 text-[10px] font-extrabold uppercase">Batch Wizard</span>
-            <h2 class="text-sm font-extrabold text-slate-900">Create &amp; Schedule Posts (Next &rarr; Next)</h2>
+            <span class="px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-800 text-[10px] font-extrabold uppercase">Manual Scheduler</span>
+            <h2 class="text-sm font-extrabold text-slate-900">Upload Image &amp; Caption &rarr; Add to Schedule (Next &rarr; Next)</h2>
           </div>
-          <p class="text-[11px] text-slate-500 mt-0.5">Pick an Image Layout Preset + write separate Caption &amp; Image prompts &rarr; Approve &amp; Add to Schedule (auto rolls over after 3/day).</p>
+          <p class="text-[11px] text-slate-500 mt-0.5">No AI — upload your own image &amp; caption. After 3 posts on a day, it automatically moves to the next day (unlimited days).</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <span id="soc-next-slot-pill" class="px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-800 border border-indigo-200 text-xs font-extrabold">
             Next Auto-Slot: Loading...
           </span>
-          <input id="soc-start-date" type="date" onchange="loadSocialOverview()" title="Start scheduling from date"
+          <input id="soc-start-date" type="date" onchange="loadSocialOverview(true)" title="Start scheduling from date"
                  class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-mono text-slate-700">
         </div>
       </div>
 
-      <!-- Layout Preset Selector -->
-      <div class="space-y-2">
-        <div class="flex items-center justify-between">
-          <label class="text-xs font-extrabold text-slate-800">Step 1 · Choose Image Layout Preset</label>
-          <span id="soc-preset-summary" class="text-[11px] text-slate-500"></span>
-        </div>
-        <div id="soc-preset-cards" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2"></div>
-      </div>
-
-      <!-- Two Separate Inputs: 1) Caption/Article Prompt, 2) Image & Unique Layout Tweaks -->
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
-        <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-1.5">
-          <label class="block text-xs font-extrabold text-slate-800">Input 1 · Caption / Article Prompt (পোস্টের লেখা কেমন হবে)</label>
-          <textarea id="soc-caption-hint" rows="3" placeholder="e.g. 'Write a Bengali post explaining how F-commerce owners lose orders in Messenger inbox and how PonnoStack automates COD + Steadfast courier...'"
-                    class="w-full border border-slate-300 rounded-xl p-2.5 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30"></textarea>
-        </div>
-        <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-1.5">
-          <label class="block text-xs font-extrabold text-slate-800">Input 2 · Image &amp; Unique Layout Prompt (ছবি, টেক্সট ও লেআউট চেঞ্জ)</label>
-          <textarea id="soc-image-hint" rows="3" placeholder="e.g. 'Headline on image: Launch Your Online Store in 5 Mins. Show a clean Bangladeshi mobile store mockup, add a ৳0 setup badge in top right...'"
-                    class="w-full border border-slate-300 rounded-xl p-2.5 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30"></textarea>
-        </div>
-      </div>
-
-      <div class="flex flex-wrap items-center gap-2.5">
-        <button id="btn-soc-generate" onclick="startSocialGenerate('both')"
-                class="px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold shadow-xs flex items-center gap-1.5">
-          <i data-lucide="sparkles" class="w-4 h-4"></i> Generate Image + Caption &rarr;
-        </button>
-        <label class="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer flex items-center gap-1.5">
-          <i data-lucide="upload" class="w-3.5 h-3.5"></i> Upload Own Image
-          <input type="file" accept="image/*" class="hidden" onchange="uploadSocialImage(this)">
-        </label>
-      </div>
-
-      <!-- Generating Spinner Banner -->
-      <div id="soc-gen-banner" class="hidden rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-xs text-amber-900 flex items-center justify-between">
-        <div class="flex items-center gap-2.5">
-          <span class="w-4 h-4 border-2 border-amber-600 border-t-transparent rounded-full spinner"></span>
-          <span id="soc-gen-banner-text" class="font-bold">PonnoStack Agent is generating marketing image &amp; caption with Gemini...</span>
-        </div>
-        <span class="text-[11px] text-amber-700 font-semibold">Auto-refreshing every 4s</span>
-      </div>
-
-      <!-- Wizard Step 2: Active Draft Preview, Edit & Approve -->
-      <div id="soc-draft-panel" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-5 pt-3 border-t border-slate-100">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Left: Image Upload & Local Preview -->
         <div class="lg:col-span-5 space-y-2.5">
-          <div class="relative rounded-2xl overflow-hidden border border-slate-200 bg-slate-100 aspect-square flex items-center justify-center">
-            <img id="soc-draft-img" src="" alt="Generated post preview" class="w-full h-full object-cover hidden">
-            <div id="soc-draft-noimg" class="text-xs text-slate-400">No image yet</div>
-          </div>
-          <div class="grid grid-cols-2 gap-2">
-            <button onclick="startSocialGenerate('image_only')" class="px-3 py-2 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-xs font-bold text-emerald-800">
-              Regenerate Image Only
-            </button>
-            <button onclick="startSocialGenerate('caption_only')" class="px-3 py-2 rounded-xl border border-indigo-300 bg-indigo-50 hover:bg-indigo-100 text-xs font-bold text-indigo-800">
-              Regenerate Caption Only
-            </button>
-          </div>
-          <div class="flex flex-wrap gap-2">
-            <label class="flex-1 px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 text-center cursor-pointer">
-              Replace Image File
-              <input type="file" accept="image/*" class="hidden" onchange="uploadSocialImage(this)">
-            </label>
-            <button onclick="discardActiveDraft()" class="px-3 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-bold text-rose-700">
-              Discard Draft
-            </button>
-          </div>
+          <label class="block relative rounded-2xl overflow-hidden border-2 border-dashed border-slate-300 hover:border-emerald-500 bg-slate-50 aspect-square flex flex-col items-center justify-center cursor-pointer transition">
+            <img id="soc-manual-preview" src="" alt="Preview" class="w-full h-full object-cover hidden">
+            <div id="soc-manual-placeholder" class="text-center p-6 space-y-2">
+              <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-700 mx-auto flex items-center justify-center">
+                <i data-lucide="image-plus" class="w-6 h-6"></i>
+              </div>
+              <div class="text-xs font-extrabold text-slate-700">Click to Upload Image</div>
+              <div class="text-[11px] text-slate-400">JPG, PNG, or WEBP (Optional for text-only post)</div>
+            </div>
+            <input id="soc-manual-file" type="file" accept="image/*" class="hidden" onchange="previewManualSocialImage(this)">
+          </label>
+          <button type="button" onclick="clearManualSocialImage()" id="btn-clear-manual-img" class="hidden w-full py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-[11px] font-bold text-slate-600">
+            Remove Selected Image
+          </button>
         </div>
 
+        <!-- Right: Caption + Schedule Slot + Action Buttons -->
         <div class="lg:col-span-7 flex flex-col justify-between space-y-3">
           <div class="space-y-3">
-            <div class="flex items-center justify-between">
-              <label class="text-xs font-extrabold text-slate-800">Marketing Description / Caption (Editable)</label>
-              <span id="soc-draft-provider" class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-500"></span>
+            <div>
+              <label class="block text-xs font-extrabold text-slate-800 mb-1">Post Caption / Description</label>
+              <textarea id="soc-manual-caption" rows="8" placeholder="Write your Facebook post caption / description here..."
+                        class="w-full border border-slate-300 rounded-xl p-3 text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-emerald-500/30"></textarea>
             </div>
-            <textarea id="soc-draft-caption" rows="8" placeholder="Write or edit Facebook post caption here..."
-                      class="w-full border border-slate-300 rounded-xl p-3 text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-emerald-500/30"></textarea>
 
             <div class="grid grid-cols-2 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
               <div>
                 <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Scheduled Date (Auto 3/day)</label>
-                <input id="soc-draft-date" type="date" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono bg-white">
+                <input id="soc-manual-date" type="date" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono bg-white">
               </div>
               <div>
                 <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Scheduled Time (BDT)</label>
-                <input id="soc-draft-time" type="time" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono bg-white">
+                <input id="soc-manual-time" type="time" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono bg-white">
               </div>
             </div>
           </div>
 
-          <button onclick="approveAndNextSocial()" class="w-full py-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold shadow-sm flex items-center justify-center gap-2">
-            <i data-lucide="check-circle-2" class="w-4 h-4"></i>
-            Approve &amp; Add to Schedule &rarr; Next Post
-          </button>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+            <button id="btn-soc-schedule" onclick="submitManualSocialPost(false)"
+                    class="sm:col-span-2 py-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold shadow-sm flex items-center justify-center gap-2">
+              <i data-lucide="calendar-plus" class="w-4 h-4"></i>
+              Schedule Post &amp; Next &rarr;
+            </button>
+            <button id="btn-soc-postnow" onclick="submitManualSocialPost(true)"
+                    class="py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold shadow-sm flex items-center justify-center gap-1.5">
+              <i data-lucide="send" class="w-3.5 h-3.5"></i>
+              Post Now
+            </button>
+          </div>
         </div>
       </div>
     </div>
 
-    <!-- Schedule & Upload Monitor -->
+    <!-- Scheduled Queue & Upload Monitor -->
     <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 class="text-sm font-extrabold text-slate-900">Scheduled Queue &amp; Upload Monitor</h2>
-          <p class="text-[11px] text-slate-500">Live status of upcoming posts, published FB links, and failed retries.</p>
+          <p class="text-[11px] text-slate-500">Published posts are automatically deleted from the database &amp; server storage right after successful Facebook upload.</p>
         </div>
         <div class="flex flex-wrap gap-1.5 text-xs font-bold">
-          <button onclick="setSocialFilter('ALL')" data-sfilt="ALL" class="soc-filt-btn px-3 py-1.5 rounded-lg bg-emerald-700 text-white">All</button>
+          <button onclick="setSocialFilter('ALL')" data-sfilt="ALL" class="soc-filt-btn px-3 py-1.5 rounded-lg bg-emerald-700 text-white">All Active</button>
           <button onclick="setSocialFilter('SCHEDULED')" data-sfilt="SCHEDULED" class="soc-filt-btn px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700">Scheduled</button>
-          <button onclick="setSocialFilter('PUBLISHED')" data-sfilt="PUBLISHED" class="soc-filt-btn px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700">Published</button>
           <button onclick="setSocialFilter('FAILED')" data-sfilt="FAILED" class="soc-filt-btn px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700">Failed</button>
-          <button onclick="setSocialFilter('DRAFT')" data-sfilt="DRAFT" class="soc-filt-btn px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700">Drafts</button>
         </div>
       </div>
 
@@ -1592,39 +1566,15 @@ async function loadAnalytics() {
   } catch (e) {}
 }
 
-// ==================== DEPT 2 · SOCIAL AUTO-POSTER JS ====================
+// ==================== DEPT 2 · MANUAL FB AUTO-SCHEDULER JS ====================
 let socialState = {
   posts: [],
-  presets: [],
-  selectedPreset: 'minimal_saas',
   next_slot: null,
   settings: null,
-  activeDraftId: null,
   filter: 'ALL',
   settingsLoaded: false,
+  slotInitialized: false,
 };
-
-function selectSocialPreset(presetId) {
-  socialState.selectedPreset = presetId;
-  renderSocialPresetCards();
-}
-
-function renderSocialPresetCards() {
-  const box = document.getElementById('soc-preset-cards');
-  const sum = document.getElementById('soc-preset-summary');
-  if (!box || !socialState.presets.length) return;
-  const activeObj = socialState.presets.find(x => x.id === socialState.selectedPreset) || socialState.presets[0];
-  if (sum && activeObj) sum.textContent = activeObj.summary;
-  box.innerHTML = socialState.presets.map(pr => {
-    const active = pr.id === socialState.selectedPreset;
-    return `<button type="button" onclick="selectSocialPreset('${pr.id}')"
-      class="text-left p-2.5 rounded-xl border text-[11px] font-bold transition ${
-        active
-          ? 'bg-emerald-50 border-emerald-500 text-emerald-900 shadow-xs'
-          : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-      }">${pr.name}</button>`;
-  }).join('');
-}
 
 function toggleSocialSettings() {
   document.getElementById('social-settings-card')?.classList.toggle('hidden');
@@ -1639,7 +1589,34 @@ function setSocialFilter(f) {
   renderSocialPostsList();
 }
 
-async function loadSocialOverview() {
+function previewManualSocialImage(input) {
+  const img = document.getElementById('soc-manual-preview');
+  const ph = document.getElementById('soc-manual-placeholder');
+  const clr = document.getElementById('btn-clear-manual-img');
+  if (input.files && input.files[0]) {
+    const reader = new FileReader();
+    reader.onload = e => {
+      img.src = e.target.result;
+      img.classList.remove('hidden');
+      ph.classList.add('hidden');
+      clr.classList.remove('hidden');
+    };
+    reader.readAsDataURL(input.files[0]);
+  }
+}
+
+function clearManualSocialImage() {
+  const inp = document.getElementById('soc-manual-file');
+  const img = document.getElementById('soc-manual-preview');
+  const ph = document.getElementById('soc-manual-placeholder');
+  const clr = document.getElementById('btn-clear-manual-img');
+  if (inp) inp.value = '';
+  if (img) { img.src = ''; img.classList.add('hidden'); }
+  if (ph) ph.classList.remove('hidden');
+  if (clr) clr.classList.add('hidden');
+}
+
+async function loadSocialOverview(forceSlotUpdate = false) {
   try {
     const startDate = document.getElementById('soc-start-date')?.value || '';
     const qs = startDate ? `?start_date=${encodeURIComponent(startDate)}` : '';
@@ -1649,34 +1626,70 @@ async function loadSocialOverview() {
     socialState.posts = d.posts || [];
     socialState.next_slot = d.next_slot || null;
     socialState.settings = d.settings || null;
-    if (Array.isArray(d.layout_presets) && d.layout_presets.length) {
-      socialState.presets = d.layout_presets;
-    }
 
     const kpi = d.kpi || {};
     document.getElementById('soc-kpi-sched').textContent = kpi.scheduled || 0;
-    document.getElementById('soc-kpi-pub').textContent = kpi.published || 0;
+    document.getElementById('soc-kpi-days').textContent = `${kpi.days_covered || 0} day(s) scheduled`;
+    document.getElementById('soc-kpi-pub').textContent = kpi.published_total || 0;
     document.getElementById('soc-kpi-fail').textContent = kpi.failed || 0;
     document.getElementById('soc-kpi-limit').textContent = `${d.settings?.daily_limit || 3} / day`;
     document.getElementById('badge-social-sched').textContent = kpi.scheduled || 0;
 
+    const lastPubEl = document.getElementById('soc-kpi-last-pub');
+    if (d.settings?.last_published_url) {
+      lastPubEl.innerHTML = `<a href="${d.settings.last_published_url}" target="_blank" class="text-emerald-700 font-bold hover:underline">Last FB Post &rarr;</a> (${d.settings.last_published_at || ''})`;
+    }
+
+    // FB Page Info Card
+    const fbInfo = d.fb_info || {};
+    const agInfo = d.agent_info || {};
     const fbPill = document.getElementById('social-fb-pill');
-    if (d.settings?.fb_page_id && d.settings?.has_fb_token) {
-      fbPill.textContent = `FB Connected · Page ${d.settings.fb_page_id}`;
+    const fbStatusBadge = document.getElementById('soc-fb-status-badge');
+    const fbPageLink = document.getElementById('soc-fb-page-link');
+    const fbMeta = document.getElementById('soc-fb-meta');
+    const fbTokenMeta = document.getElementById('soc-fb-token-meta');
+    const fbAvatar = document.getElementById('soc-fb-avatar');
+
+    if (fbInfo.connected) {
+      fbPill.textContent = `FB Connected · ${fbInfo.name || fbInfo.page_id}`;
       fbPill.className = 'px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200';
+      fbStatusBadge.textContent = '🟢 Facebook Connected';
+      fbStatusBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200';
+      fbPageLink.textContent = fbInfo.name || 'Facebook Page';
+      fbPageLink.href = fbInfo.link || `https://facebook.com/${fbInfo.page_id}`;
+      fbPageLink.classList.remove('hidden');
+      const followers = Number(fbInfo.followers_count || fbInfo.fan_count || 0).toLocaleString();
+      fbMeta.textContent = `Page ID: ${fbInfo.page_id}${fbInfo.category ? ' · ' + fbInfo.category : ''} · ${followers} followers`;
+      fbTokenMeta.textContent = `${fbInfo.has_manage_posts ? '✓ pages_manage_posts' : '⚠ Missing pages_manage_posts'} · Token expires: ${fbInfo.token_expires || 'Unknown'}`;
+      if (fbInfo.picture_url) {
+        fbAvatar.innerHTML = `<img src="${fbInfo.picture_url}" class="w-full h-full object-cover" alt="">`;
+      }
+    } else if (d.settings?.fb_page_id && d.settings?.has_fb_token) {
+      fbPill.textContent = `FB Saved · Page ${d.settings.fb_page_id}`;
+      fbPill.className = 'px-3 py-1.5 rounded-xl text-xs font-bold bg-blue-50 text-blue-800 border border-blue-200';
+      fbStatusBadge.textContent = fbInfo.error ? '🔴 FB Error' : '🟡 Click Verify FB';
+      fbStatusBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-50 text-amber-800 border border-amber-200';
+      fbPageLink.classList.add('hidden');
+      fbMeta.textContent = fbInfo.error || `Page ID: ${d.settings.fb_page_id} (Token saved — click Verify FB)`;
+      fbTokenMeta.textContent = '';
     } else {
       fbPill.textContent = 'FB Page: Add Page ID & Token in Setup';
       fbPill.className = 'px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200';
+      fbStatusBadge.textContent = 'Not Connected';
+      fbPageLink.classList.add('hidden');
+      fbMeta.textContent = 'Open FB Page & Time Slots Setup to connect PonnoStack Facebook Page';
+      fbTokenMeta.textContent = '';
+    }
+
+    const agBadge = document.getElementById('soc-agent-badge');
+    if (agBadge) {
+      agBadge.textContent = agInfo.agent_online ? `🟢 ONLINE (v${agInfo.agent_version || '-'})` : '🔴 OFFLINE';
+      agBadge.className = `text-sm font-extrabold mt-0.5 ${agInfo.agent_online ? 'text-emerald-700' : 'text-rose-600'}`;
+      document.getElementById('soc-auto-pub-badge').textContent = `Auto-Publish: ${d.settings?.auto_publish_enabled ? 'ON' : 'PAUSED'} · Auto-Delete Published: ON`;
     }
 
     if (!socialState.settingsLoaded && d.settings) {
       socialState.settingsLoaded = true;
-      document.getElementById('soc-caption-prompt').value = d.settings.caption_prompt || d.settings.universal_prompt || '';
-      document.getElementById('soc-image-design-prompt').value = d.settings.image_design_prompt || '';
-      const defSel = document.getElementById('soc-default-preset');
-      defSel.innerHTML = socialState.presets.map(pr => `<option value="${pr.id}">${pr.name}</option>`).join('');
-      defSel.value = d.settings.default_layout_preset || 'minimal_saas';
-      socialState.selectedPreset = d.settings.default_layout_preset || 'minimal_saas';
       document.getElementById('soc-daily-limit').value = d.settings.daily_limit || 3;
       const slots = d.settings.slot_times || ['10:00', '15:00', '20:00'];
       document.getElementById('soc-slot-1').value = slots[0] || '10:00';
@@ -1685,53 +1698,14 @@ async function loadSocialOverview() {
       document.getElementById('soc-fb-page-id').value = d.settings.fb_page_id || '';
       document.getElementById('soc-auto-publish').checked = !!d.settings.auto_publish_enabled;
     }
-    renderSocialPresetCards();
 
     if (d.next_slot) {
       document.getElementById('soc-next-slot-pill').textContent = `Next Auto-Slot: ${d.next_slot.display_label}`;
-    }
-
-    const genPost = socialState.posts.find(p => p.status === 'GENERATING');
-    const draftPost = socialState.posts.find(p => p.status === 'DRAFT');
-    const genBanner = document.getElementById('soc-gen-banner');
-    const draftPanel = document.getElementById('soc-draft-panel');
-
-    if (genPost) {
-      genBanner.classList.remove('hidden');
-      document.getElementById('soc-gen-banner-text').textContent =
-        `Generating Post #${genPost.id} (${genPost.regenerate_mode || 'both'} · preset: ${genPost.layout_preset || 'minimal_saas'}) via PonnoStack Agent...`;
-    } else {
-      genBanner.classList.add('hidden');
-    }
-
-    if (draftPost) {
-      const isNewDraft = socialState.activeDraftId !== Number(draftPost.id);
-      socialState.activeDraftId = Number(draftPost.id);
-      draftPanel.classList.remove('hidden');
-
-      const imgEl = document.getElementById('soc-draft-img');
-      const noImg = document.getElementById('soc-draft-noimg');
-      if (draftPost.image_full_url) {
-        imgEl.src = draftPost.image_full_url + '?t=' + Date.now();
-        imgEl.classList.remove('hidden');
-        noImg.classList.add('hidden');
-      } else {
-        imgEl.classList.add('hidden');
-        noImg.classList.remove('hidden');
+      if (!socialState.slotInitialized || forceSlotUpdate) {
+        socialState.slotInitialized = true;
+        document.getElementById('soc-manual-date').value = d.next_slot.scheduled_date;
+        document.getElementById('soc-manual-time').value = d.next_slot.time_hhmm;
       }
-      document.getElementById('soc-draft-provider').textContent =
-        `${draftPost.layout_preset || 'minimal_saas'}${draftPost.image_provider ? ' · ' + draftPost.image_provider : ''}`;
-
-      if (isNewDraft || !document.getElementById('soc-draft-caption').value.trim()) {
-        document.getElementById('soc-draft-caption').value = draftPost.caption || '';
-      }
-      if (d.next_slot && (isNewDraft || !document.getElementById('soc-draft-date').value)) {
-        document.getElementById('soc-draft-date').value = d.next_slot.scheduled_date;
-        document.getElementById('soc-draft-time').value = d.next_slot.time_hhmm;
-      }
-    } else {
-      socialState.activeDraftId = null;
-      draftPanel.classList.add('hidden');
     }
 
     renderSocialPostsList();
@@ -1744,16 +1718,13 @@ function renderSocialPostsList() {
   const f = socialState.filter;
   const rows = socialState.posts.filter(p => f === 'ALL' || p.status === f);
   if (!rows.length) {
-    box.innerHTML = '<div class="py-8 text-center text-xs text-slate-400">No posts in this view yet. Generate your first post above!</div>';
+    box.innerHTML = '<div class="py-8 text-center text-xs text-slate-400">No pending scheduled posts. Upload an image + caption above to schedule!</div>';
     return;
   }
 
   const badgeMap = {
-    GENERATING: 'bg-amber-100 text-amber-800',
-    DRAFT: 'bg-slate-100 text-slate-700',
     SCHEDULED: 'bg-indigo-100 text-indigo-800',
     PUBLISHING: 'bg-blue-100 text-blue-800 animate-pulse',
-    PUBLISHED: 'bg-emerald-100 text-emerald-800',
     FAILED: 'bg-rose-100 text-rose-800',
   };
 
@@ -1762,39 +1733,45 @@ function renderSocialPostsList() {
       <div class="w-20 h-20 rounded-xl bg-white border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center">
         ${p.image_full_url
           ? `<img src="${p.image_full_url}" class="w-full h-full object-cover" loading="lazy">`
-          : '<span class="text-[10px] text-slate-400">No Img</span>'}
+          : '<span class="text-[10px] text-slate-400">Text Only</span>'}
       </div>
       <div class="flex-1 min-w-0 space-y-1.5">
         <div class="flex flex-wrap items-center gap-2">
           <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${badgeMap[p.status] || 'bg-slate-100'}">${p.status}</span>
           ${p.scheduled_at_bdt
             ? `<span class="text-[11px] font-bold text-slate-700">📅 ${p.scheduled_at_bdt} BDT (Slot ${p.slot_index}/${socialState.settings?.daily_limit || 3})</span>`
-            : `<span class="text-[11px] text-slate-400">Not scheduled yet</span>`}
-          ${p.fb_post_url
-            ? `<a href="${p.fb_post_url}" target="_blank" class="text-[11px] font-bold text-emerald-700 hover:underline">View on Facebook &rarr;</a>`
             : ''}
         </div>
-        <div class="text-xs text-slate-700 whitespace-pre-line line-clamp-3">${(p.caption || p.topic_hint || '(Generating...)').replace(/</g, '&lt;')}</div>
+        <div class="text-xs text-slate-700 whitespace-pre-line line-clamp-3">${(p.caption || '(Image-only post)').replace(/</g, '&lt;')}</div>
         ${p.error_message ? `<div class="text-[11px] text-rose-700 bg-rose-50 px-2.5 py-1 rounded-lg border border-rose-200">${p.error_message.replace(/</g, '&lt;')}</div>` : ''}
       </div>
       <div class="flex sm:flex-col gap-1.5 shrink-0 text-[11px] font-bold">
-        ${['SCHEDULED','FAILED'].includes(p.status)
-          ? `<button onclick="socialPostAction(${p.id}, '${p.status === 'FAILED' ? 'retry' : 'post_now'}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-700 text-white hover:bg-emerald-800">${p.status === 'FAILED' ? 'Retry Now' : 'Post Now'}</button>`
-          : ''}
-        ${['SCHEDULED','FAILED','DRAFT'].includes(p.status)
-          ? `<button onclick="editSocialCaption(${p.id})" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-700 hover:bg-slate-100">Edit Text</button>`
-          : ''}
+        <button onclick="socialPostAction(${p.id}, '${p.status === 'FAILED' ? 'retry' : 'post_now'}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-700 text-white hover:bg-emerald-800">${p.status === 'FAILED' ? 'Retry Now' : 'Post Now'}</button>
+        <button onclick="editSocialCaption(${p.id})" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-700 hover:bg-slate-100">Edit Text</button>
         <button onclick="deleteSocialPost(${p.id})" class="px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100">Delete</button>
       </div>
     </div>
   `).join('');
 }
 
+async function verifySocialFb() {
+  const btn = document.getElementById('btn-verify-fb');
+  if (btn) { btn.disabled = true; btn.textContent = 'Checking...'; }
+  try {
+    const res = await fetch(`${API}/social/verify-fb`, { method: 'POST' }).then(r => r.json());
+    if (res.success && res.data?.fb_info?.connected) {
+      toast(`Connected to Facebook Page: ${res.data.fb_info.name}!`);
+    } else {
+      toast(res.message || 'Facebook connection check failed', 'err');
+    }
+    loadSocialOverview(false);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'Verify FB'; }
+  }
+}
+
 async function saveSocialSettings() {
   const payload = {
-    caption_prompt: document.getElementById('soc-caption-prompt').value,
-    image_design_prompt: document.getElementById('soc-image-design-prompt').value,
-    default_layout_preset: document.getElementById('soc-default-preset').value || 'minimal_saas',
     daily_limit: Number(document.getElementById('soc-daily-limit').value || 3),
     slot_times: [
       document.getElementById('soc-slot-1').value || '10:00',
@@ -1810,109 +1787,72 @@ async function saveSocialSettings() {
   }).then(r => r.json());
   if (res.success) {
     document.getElementById('soc-fb-token').value = '';
-    toast('Presets & FB Settings saved!');
-    loadSocialOverview();
+    toast('Facebook & schedule settings saved!');
+    loadSocialOverview(true);
   } else {
     toast(res.message || 'Failed to save settings', 'err');
   }
 }
 
-async function startSocialGenerate(mode = 'both') {
-  const captionHint = document.getElementById('soc-caption-hint').value.trim();
-  const imageHint = document.getElementById('soc-image-hint').value.trim();
-  const body = {
-    caption_hint: captionHint,
-    image_hint: imageHint,
-    layout_preset: socialState.selectedPreset || 'minimal_saas',
-    regenerate_mode: mode,
-  };
-  if (mode !== 'both' && socialState.activeDraftId) {
-    body.post_id = socialState.activeDraftId;
+async function submitManualSocialPost(postNow) {
+  const caption = document.getElementById('soc-manual-caption').value.trim();
+  const fileInput = document.getElementById('soc-manual-file');
+  const hasFile = fileInput.files && fileInput.files[0];
+  if (!caption && !hasFile) {
+    toast('Please upload an image or write a caption', 'err');
+    return;
   }
-  const res = await fetch(`${API}/social/generate`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
-  }).then(r => r.json());
-  if (res.success) {
-    const label = mode === 'image_only' ? 'Regenerating image only...' : (mode === 'caption_only' ? 'Regenerating caption only...' : 'Queued image + caption generation!');
-    toast(label);
-    loadSocialOverview();
-  } else {
-    toast(res.message || 'Generation failed', 'err');
-  }
-}
 
-async function uploadSocialImage(input) {
-  if (!input.files || !input.files[0]) return;
-  const fd = new FormData();
-  fd.append('image', input.files[0]);
-  if (socialState.activeDraftId) fd.append('post_id', String(socialState.activeDraftId));
-  const res = await fetch(`${API}/social/upload-image`, { method: 'POST', body: fd }).then(r => r.json());
-  input.value = '';
-  if (res.success) {
-    toast('Image uploaded!');
-    loadSocialOverview();
-  } else {
-    toast(res.message || 'Upload failed', 'err');
-  }
-}
+  const btn = document.getElementById(postNow ? 'btn-soc-postnow' : 'btn-soc-schedule');
+  if (btn) btn.disabled = true;
 
-async function approveAndNextSocial() {
-  const caption = document.getElementById('soc-draft-caption').value.trim();
-  if (!caption) { toast('Please enter a marketing caption', 'err'); return; }
-  const res = await fetch(`${API}/social/schedule`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      post_id: socialState.activeDraftId || 0,
-      caption,
-      scheduled_date: document.getElementById('soc-draft-date').value,
-      scheduled_time: document.getElementById('soc-draft-time').value,
-    })
-  }).then(r => r.json());
-  if (res.success) {
-    toast(res.message || 'Post scheduled! Ready for next post.');
-    socialState.activeDraftId = null;
-    document.getElementById('soc-caption-hint').value = '';
-    document.getElementById('soc-image-hint').value = '';
-    document.getElementById('soc-draft-caption').value = '';
-    document.getElementById('soc-draft-date').value = '';
-    loadSocialOverview();
-  } else {
-    toast(res.message || 'Failed to schedule post', 'err');
-  }
-}
+  try {
+    const fd = new FormData();
+    fd.append('caption', caption);
+    fd.append('scheduled_date', document.getElementById('soc-manual-date').value);
+    fd.append('scheduled_time', document.getElementById('soc-manual-time').value);
+    if (postNow) fd.append('post_now', '1');
+    if (hasFile) fd.append('image', fileInput.files[0]);
 
-async function discardActiveDraft() {
-  if (!socialState.activeDraftId) return;
-  await deleteSocialPost(socialState.activeDraftId);
-  socialState.activeDraftId = null;
+    const res = await fetch(`${API}/social/create`, { method: 'POST', body: fd }).then(r => r.json());
+    if (res.success) {
+      toast(res.message || 'Post scheduled! Ready for next post.');
+      document.getElementById('soc-manual-caption').value = '';
+      clearManualSocialImage();
+      await loadSocialOverview(true);
+    } else {
+      toast(res.message || 'Failed to schedule post', 'err');
+    }
+  } finally {
+    if (btn) btn.disabled = false;
+  }
 }
 
 async function socialPostAction(postId, action) {
   const res = await fetch(`${API}/social/post-update`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ post_id: postId, action })
   }).then(r => r.json());
-  if (res.success) { toast(res.message || 'Updated'); loadSocialOverview(); }
+  if (res.success) { toast(res.message || 'Updated'); loadSocialOverview(false); }
   else toast(res.message || 'Error', 'err');
 }
 
 async function editSocialCaption(postId) {
   const post = socialState.posts.find(p => Number(p.id) === Number(postId));
   if (!post) return;
-  const updated = prompt('Edit Marketing Caption:', post.caption || '');
+  const updated = prompt('Edit Post Caption:', post.caption || '');
   if (updated === null || !updated.trim()) return;
   const res = await fetch(`${API}/social/post-update`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ post_id: postId, action: 'edit', caption: updated.trim() })
   }).then(r => r.json());
-  if (res.success) { toast('Caption updated!'); loadSocialOverview(); }
+  if (res.success) { toast('Caption updated!'); loadSocialOverview(false); }
 }
 
 async function deleteSocialPost(postId) {
-  if (!confirm('Delete this social post?')) return;
+  if (!confirm('Delete this scheduled post?')) return;
   const res = await fetch(`${API}/social/post-delete`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ post_id: postId })
   }).then(r => r.json());
-  if (res.success) { toast('Deleted'); loadSocialOverview(); }
+  if (res.success) { toast('Deleted'); loadSocialOverview(true); }
 }
 
 lucide.createIcons();

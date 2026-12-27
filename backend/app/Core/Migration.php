@@ -472,6 +472,10 @@ class Migration
             'caption_prompt' => "ALTER TABLE `social_settings` ADD COLUMN `caption_prompt` TEXT DEFAULT NULL AFTER `universal_prompt`",
             'image_design_prompt' => "ALTER TABLE `social_settings` ADD COLUMN `image_design_prompt` TEXT DEFAULT NULL AFTER `caption_prompt`",
             'default_layout_preset' => "ALTER TABLE `social_settings` ADD COLUMN `default_layout_preset` VARCHAR(64) NOT NULL DEFAULT 'minimal_saas' AFTER `image_design_prompt`",
+            'fb_page_info_json' => "ALTER TABLE `social_settings` ADD COLUMN `fb_page_info_json` TEXT DEFAULT NULL AFTER `fb_page_access_token`",
+            'published_total_count' => "ALTER TABLE `social_settings` ADD COLUMN `published_total_count` INT NOT NULL DEFAULT 0 AFTER `auto_publish_enabled`",
+            'last_published_url' => "ALTER TABLE `social_settings` ADD COLUMN `last_published_url` VARCHAR(500) DEFAULT '' AFTER `published_total_count`",
+            'last_published_at' => "ALTER TABLE `social_settings` ADD COLUMN `last_published_at` DATETIME DEFAULT NULL AFTER `last_published_url`",
         ] as $colName => $alterSql) {
             $colCheck = $db->query("SHOW COLUMNS FROM `social_settings` LIKE '{$colName}'")->fetch();
             if (!$colCheck) {
