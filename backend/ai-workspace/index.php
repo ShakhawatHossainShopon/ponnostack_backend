@@ -691,22 +691,32 @@ https://demo.ponnostack.shop
       </div>
     </div>
 
-    <!-- Collapsible Universal Prompt & Facebook Page Settings -->
+    <!-- Collapsible Universal Presets & Facebook Page Settings -->
     <div id="social-settings-card" class="hidden bg-white p-5 rounded-2xl border-2 border-slate-200 shadow-xs space-y-4">
       <div class="flex items-center justify-between border-b border-slate-100 pb-3">
         <div>
-          <h2 class="text-sm font-extrabold text-slate-900">Universal Prompt &amp; Facebook Page Settings</h2>
-          <p class="text-[11px] text-slate-500">Edit design, layout, caption tone, 3 daily time slots, or Facebook Graph API credentials anytime.</p>
+          <h2 class="text-sm font-extrabold text-slate-900">Universal Presets (Caption + Image Design) &amp; Facebook Page Setup</h2>
+          <p class="text-[11px] text-slate-500">Set your default Caption style, Image Design/Brand preset, Default Layout, 3 daily time slots, and FB Graph API credentials.</p>
         </div>
         <button onclick="toggleSocialSettings()" class="text-xs text-slate-400 hover:text-slate-700 font-bold">Close &times;</button>
       </div>
 
-      <div>
-        <label class="block text-xs font-bold text-slate-700 mb-1">Universal Marketing &amp; Design Prompt (Editable Anytime)</label>
-        <textarea id="soc-universal-prompt" rows="4" class="w-full border border-slate-300 rounded-xl p-3 text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-emerald-500/30"></textarea>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">1. Universal Caption / Article Preset (Tone, Hook, CTA, Hashtags)</label>
+          <textarea id="soc-caption-prompt" rows="4" class="w-full border border-slate-300 rounded-xl p-3 text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-emerald-500/30"></textarea>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">2. Universal Image Design &amp; Brand Preset (Colors, Typography, Style)</label>
+          <textarea id="soc-image-design-prompt" rows="4" class="w-full border border-slate-300 rounded-xl p-3 text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-emerald-500/30"></textarea>
+        </div>
       </div>
 
-      <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+      <div class="grid grid-cols-1 md:grid-cols-5 gap-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Default Image Layout Preset</label>
+          <select id="soc-default-preset" class="w-full border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-bold bg-white"></select>
+        </div>
         <div>
           <label class="block text-xs font-bold text-slate-700 mb-1">Daily Limit</label>
           <input id="soc-daily-limit" type="number" min="1" max="10" value="3" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold">
@@ -728,10 +738,10 @@ https://demo.ponnostack.shop
       <div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
         <div>
           <label class="block text-xs font-bold text-slate-700 mb-1">Facebook Page ID (`FB_PAGE_ID`)</label>
-          <input id="soc-fb-page-id" type="text" placeholder="e.g. 123456789012345" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono">
+          <input id="soc-fb-page-id" type="text" placeholder="e.g. 633100373225428" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono">
         </div>
         <div>
-          <label class="block text-xs font-bold text-slate-700 mb-1">Never-Expiring Page Access Token (`FB_PAGE_ACCESS_TOKEN`)</label>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Long-Lived Page Access Token (`FB_PAGE_ACCESS_TOKEN`)</label>
           <input id="soc-fb-token" type="password" placeholder="Leave blank to keep saved token, or paste EAA..." class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono">
         </div>
       </div>
@@ -742,7 +752,7 @@ https://demo.ponnostack.shop
           Auto-Publish due scheduled posts via PonnoStack Agent
         </label>
         <button onclick="saveSocialSettings()" class="px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-xs">
-          Save Settings
+          Save Presets &amp; Settings
         </button>
       </div>
     </div>
@@ -755,7 +765,7 @@ https://demo.ponnostack.shop
             <span class="px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-800 text-[10px] font-extrabold uppercase">Batch Wizard</span>
             <h2 class="text-sm font-extrabold text-slate-900">Create &amp; Schedule Posts (Next &rarr; Next)</h2>
           </div>
-          <p class="text-[11px] text-slate-500 mt-0.5">Generate &rarr; Review/Edit &rarr; Approve &amp; Add to Schedule. After 3 posts on a day, it automatically moves to the next day!</p>
+          <p class="text-[11px] text-slate-500 mt-0.5">Pick an Image Layout Preset + write separate Caption &amp; Image prompts &rarr; Approve &amp; Add to Schedule (auto rolls over after 3/day).</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <span id="soc-next-slot-pill" class="px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-800 border border-indigo-200 text-xs font-extrabold">
@@ -766,16 +776,36 @@ https://demo.ponnostack.shop
         </div>
       </div>
 
-      <!-- Wizard Step 1: Topic + Generate -->
+      <!-- Layout Preset Selector -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <label class="text-xs font-extrabold text-slate-800">Step 1 · Choose Image Layout Preset</label>
+          <span id="soc-preset-summary" class="text-[11px] text-slate-500"></span>
+        </div>
+        <div id="soc-preset-cards" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2"></div>
+      </div>
+
+      <!-- Two Separate Inputs: 1) Caption/Article Prompt, 2) Image & Unique Layout Tweaks -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+        <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-1.5">
+          <label class="block text-xs font-extrabold text-slate-800">Input 1 · Caption / Article Prompt (পোস্টের লেখা কেমন হবে)</label>
+          <textarea id="soc-caption-hint" rows="3" placeholder="e.g. 'Write a Bengali post explaining how F-commerce owners lose orders in Messenger inbox and how PonnoStack automates COD + Steadfast courier...'"
+                    class="w-full border border-slate-300 rounded-xl p-2.5 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30"></textarea>
+        </div>
+        <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-1.5">
+          <label class="block text-xs font-extrabold text-slate-800">Input 2 · Image &amp; Unique Layout Prompt (ছবি, টেক্সট ও লেআউট চেঞ্জ)</label>
+          <textarea id="soc-image-hint" rows="3" placeholder="e.g. 'Headline on image: Launch Your Online Store in 5 Mins. Show a clean Bangladeshi mobile store mockup, add a ৳0 setup badge in top right...'"
+                    class="w-full border border-slate-300 rounded-xl p-2.5 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30"></textarea>
+        </div>
+      </div>
+
       <div class="flex flex-wrap items-center gap-2.5">
-        <input id="soc-topic-input" type="text" placeholder="Optional topic/angle for this post (e.g. 'COD order tracking for FB shops') — or leave blank for auto..."
-               class="flex-1 min-w-[260px] border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/30">
-        <button id="btn-soc-generate" onclick="startSocialGenerate(false)"
+        <button id="btn-soc-generate" onclick="startSocialGenerate('both')"
                 class="px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold shadow-xs flex items-center gap-1.5">
-          <i data-lucide="sparkles" class="w-4 h-4"></i> Generate Post &rarr;
+          <i data-lucide="sparkles" class="w-4 h-4"></i> Generate Image + Caption &rarr;
         </button>
         <label class="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer flex items-center gap-1.5">
-          <i data-lucide="upload" class="w-3.5 h-3.5"></i> Upload Image
+          <i data-lucide="upload" class="w-3.5 h-3.5"></i> Upload Own Image
           <input type="file" accept="image/*" class="hidden" onchange="uploadSocialImage(this)">
         </label>
       </div>
@@ -790,22 +820,27 @@ https://demo.ponnostack.shop
       </div>
 
       <!-- Wizard Step 2: Active Draft Preview, Edit & Approve -->
-      <div id="soc-draft-panel" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-5 pt-2 border-t border-slate-100">
+      <div id="soc-draft-panel" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-5 pt-3 border-t border-slate-100">
         <div class="lg:col-span-5 space-y-2.5">
           <div class="relative rounded-2xl overflow-hidden border border-slate-200 bg-slate-100 aspect-square flex items-center justify-center">
             <img id="soc-draft-img" src="" alt="Generated post preview" class="w-full h-full object-cover hidden">
             <div id="soc-draft-noimg" class="text-xs text-slate-400">No image yet</div>
           </div>
-          <div class="flex flex-wrap gap-2">
-            <button onclick="startSocialGenerate(true)" class="flex-1 px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700">
-              Regenerate Image
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="startSocialGenerate('image_only')" class="px-3 py-2 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-xs font-bold text-emerald-800">
+              Regenerate Image Only
             </button>
+            <button onclick="startSocialGenerate('caption_only')" class="px-3 py-2 rounded-xl border border-indigo-300 bg-indigo-50 hover:bg-indigo-100 text-xs font-bold text-indigo-800">
+              Regenerate Caption Only
+            </button>
+          </div>
+          <div class="flex flex-wrap gap-2">
             <label class="flex-1 px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 text-center cursor-pointer">
-              Replace Image
+              Replace Image File
               <input type="file" accept="image/*" class="hidden" onchange="uploadSocialImage(this)">
             </label>
             <button onclick="discardActiveDraft()" class="px-3 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-bold text-rose-700">
-              Discard
+              Discard Draft
             </button>
           </div>
         </div>
@@ -1558,7 +1593,38 @@ async function loadAnalytics() {
 }
 
 // ==================== DEPT 2 · SOCIAL AUTO-POSTER JS ====================
-let socialState = { posts: [], next_slot: null, settings: null, activeDraftId: null, filter: 'ALL', settingsLoaded: false };
+let socialState = {
+  posts: [],
+  presets: [],
+  selectedPreset: 'minimal_saas',
+  next_slot: null,
+  settings: null,
+  activeDraftId: null,
+  filter: 'ALL',
+  settingsLoaded: false,
+};
+
+function selectSocialPreset(presetId) {
+  socialState.selectedPreset = presetId;
+  renderSocialPresetCards();
+}
+
+function renderSocialPresetCards() {
+  const box = document.getElementById('soc-preset-cards');
+  const sum = document.getElementById('soc-preset-summary');
+  if (!box || !socialState.presets.length) return;
+  const activeObj = socialState.presets.find(x => x.id === socialState.selectedPreset) || socialState.presets[0];
+  if (sum && activeObj) sum.textContent = activeObj.summary;
+  box.innerHTML = socialState.presets.map(pr => {
+    const active = pr.id === socialState.selectedPreset;
+    return `<button type="button" onclick="selectSocialPreset('${pr.id}')"
+      class="text-left p-2.5 rounded-xl border text-[11px] font-bold transition ${
+        active
+          ? 'bg-emerald-50 border-emerald-500 text-emerald-900 shadow-xs'
+          : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+      }">${pr.name}</button>`;
+  }).join('');
+}
 
 function toggleSocialSettings() {
   document.getElementById('social-settings-card')?.classList.toggle('hidden');
@@ -1583,8 +1649,10 @@ async function loadSocialOverview() {
     socialState.posts = d.posts || [];
     socialState.next_slot = d.next_slot || null;
     socialState.settings = d.settings || null;
+    if (Array.isArray(d.layout_presets) && d.layout_presets.length) {
+      socialState.presets = d.layout_presets;
+    }
 
-    // KPIs & sidebar badge
     const kpi = d.kpi || {};
     document.getElementById('soc-kpi-sched').textContent = kpi.scheduled || 0;
     document.getElementById('soc-kpi-pub').textContent = kpi.published || 0;
@@ -1592,7 +1660,6 @@ async function loadSocialOverview() {
     document.getElementById('soc-kpi-limit').textContent = `${d.settings?.daily_limit || 3} / day`;
     document.getElementById('badge-social-sched').textContent = kpi.scheduled || 0;
 
-    // FB configured pill
     const fbPill = document.getElementById('social-fb-pill');
     if (d.settings?.fb_page_id && d.settings?.has_fb_token) {
       fbPill.textContent = `FB Connected · Page ${d.settings.fb_page_id}`;
@@ -1602,10 +1669,14 @@ async function loadSocialOverview() {
       fbPill.className = 'px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200';
     }
 
-    // Populate settings inputs once so user edits aren't overwritten by polling
     if (!socialState.settingsLoaded && d.settings) {
       socialState.settingsLoaded = true;
-      document.getElementById('soc-universal-prompt').value = d.settings.universal_prompt || '';
+      document.getElementById('soc-caption-prompt').value = d.settings.caption_prompt || d.settings.universal_prompt || '';
+      document.getElementById('soc-image-design-prompt').value = d.settings.image_design_prompt || '';
+      const defSel = document.getElementById('soc-default-preset');
+      defSel.innerHTML = socialState.presets.map(pr => `<option value="${pr.id}">${pr.name}</option>`).join('');
+      defSel.value = d.settings.default_layout_preset || 'minimal_saas';
+      socialState.selectedPreset = d.settings.default_layout_preset || 'minimal_saas';
       document.getElementById('soc-daily-limit').value = d.settings.daily_limit || 3;
       const slots = d.settings.slot_times || ['10:00', '15:00', '20:00'];
       document.getElementById('soc-slot-1').value = slots[0] || '10:00';
@@ -1614,13 +1685,12 @@ async function loadSocialOverview() {
       document.getElementById('soc-fb-page-id').value = d.settings.fb_page_id || '';
       document.getElementById('soc-auto-publish').checked = !!d.settings.auto_publish_enabled;
     }
+    renderSocialPresetCards();
 
-    // Next Auto-Slot pill
     if (d.next_slot) {
       document.getElementById('soc-next-slot-pill').textContent = `Next Auto-Slot: ${d.next_slot.display_label}`;
     }
 
-    // Check active GENERATING or DRAFT post for the wizard
     const genPost = socialState.posts.find(p => p.status === 'GENERATING');
     const draftPost = socialState.posts.find(p => p.status === 'DRAFT');
     const genBanner = document.getElementById('soc-gen-banner');
@@ -1629,7 +1699,7 @@ async function loadSocialOverview() {
     if (genPost) {
       genBanner.classList.remove('hidden');
       document.getElementById('soc-gen-banner-text').textContent =
-        `Generating Post #${genPost.id} (${genPost.topic_hint || 'Auto PonnoStack angle'}) via PonnoStack Agent...`;
+        `Generating Post #${genPost.id} (${genPost.regenerate_mode || 'both'} · preset: ${genPost.layout_preset || 'minimal_saas'}) via PonnoStack Agent...`;
     } else {
       genBanner.classList.add('hidden');
     }
@@ -1649,7 +1719,8 @@ async function loadSocialOverview() {
         imgEl.classList.add('hidden');
         noImg.classList.remove('hidden');
       }
-      document.getElementById('soc-draft-provider').textContent = draftPost.image_provider ? `img: ${draftPost.image_provider}` : '';
+      document.getElementById('soc-draft-provider').textContent =
+        `${draftPost.layout_preset || 'minimal_saas'}${draftPost.image_provider ? ' · ' + draftPost.image_provider : ''}`;
 
       if (isNewDraft || !document.getElementById('soc-draft-caption').value.trim()) {
         document.getElementById('soc-draft-caption').value = draftPost.caption || '';
@@ -1721,7 +1792,9 @@ function renderSocialPostsList() {
 
 async function saveSocialSettings() {
   const payload = {
-    universal_prompt: document.getElementById('soc-universal-prompt').value,
+    caption_prompt: document.getElementById('soc-caption-prompt').value,
+    image_design_prompt: document.getElementById('soc-image-design-prompt').value,
+    default_layout_preset: document.getElementById('soc-default-preset').value || 'minimal_saas',
     daily_limit: Number(document.getElementById('soc-daily-limit').value || 3),
     slot_times: [
       document.getElementById('soc-slot-1').value || '10:00',
@@ -1737,24 +1810,31 @@ async function saveSocialSettings() {
   }).then(r => r.json());
   if (res.success) {
     document.getElementById('soc-fb-token').value = '';
-    toast('Universal Prompt & FB Settings saved!');
+    toast('Presets & FB Settings saved!');
     loadSocialOverview();
   } else {
     toast(res.message || 'Failed to save settings', 'err');
   }
 }
 
-async function startSocialGenerate(regenImageOnly) {
-  const topic = document.getElementById('soc-topic-input').value.trim();
-  const body = { topic_hint: topic, regenerate_image_only: !!regenImageOnly };
-  if (regenImageOnly && socialState.activeDraftId) {
+async function startSocialGenerate(mode = 'both') {
+  const captionHint = document.getElementById('soc-caption-hint').value.trim();
+  const imageHint = document.getElementById('soc-image-hint').value.trim();
+  const body = {
+    caption_hint: captionHint,
+    image_hint: imageHint,
+    layout_preset: socialState.selectedPreset || 'minimal_saas',
+    regenerate_mode: mode,
+  };
+  if (mode !== 'both' && socialState.activeDraftId) {
     body.post_id = socialState.activeDraftId;
   }
   const res = await fetch(`${API}/social/generate`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
   }).then(r => r.json());
   if (res.success) {
-    toast(regenImageOnly ? 'Regenerating image...' : 'Queued for Gemini image & caption generation!');
+    const label = mode === 'image_only' ? 'Regenerating image only...' : (mode === 'caption_only' ? 'Regenerating caption only...' : 'Queued image + caption generation!');
+    toast(label);
     loadSocialOverview();
   } else {
     toast(res.message || 'Generation failed', 'err');
@@ -1792,7 +1872,8 @@ async function approveAndNextSocial() {
   if (res.success) {
     toast(res.message || 'Post scheduled! Ready for next post.');
     socialState.activeDraftId = null;
-    document.getElementById('soc-topic-input').value = '';
+    document.getElementById('soc-caption-hint').value = '';
+    document.getElementById('soc-image-hint').value = '';
     document.getElementById('soc-draft-caption').value = '';
     document.getElementById('soc-draft-date').value = '';
     loadSocialOverview();

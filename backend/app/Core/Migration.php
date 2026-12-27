@@ -458,6 +458,9 @@ class Migration
         $db->exec("CREATE TABLE IF NOT EXISTS `social_settings` (
             `id` INT PRIMARY KEY DEFAULT 1,
             `universal_prompt` TEXT NOT NULL,
+            `caption_prompt` TEXT DEFAULT NULL,
+            `image_design_prompt` TEXT DEFAULT NULL,
+            `default_layout_preset` VARCHAR(64) NOT NULL DEFAULT 'minimal_saas',
             `daily_limit` INT NOT NULL DEFAULT 3,
             `slot_times_json` VARCHAR(255) NOT NULL DEFAULT '[\"10:00\",\"15:00\",\"20:00\"]',
             `fb_page_id` VARCHAR(120) DEFAULT '',
@@ -465,14 +468,26 @@ class Migration
             `auto_publish_enabled` TINYINT(1) NOT NULL DEFAULT 1,
             `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;");
+        foreach ([
+            'caption_prompt' => "ALTER TABLE `social_settings` ADD COLUMN `caption_prompt` TEXT DEFAULT NULL AFTER `universal_prompt`",
+            'image_design_prompt' => "ALTER TABLE `social_settings` ADD COLUMN `image_design_prompt` TEXT DEFAULT NULL AFTER `caption_prompt`",
+            'default_layout_preset' => "ALTER TABLE `social_settings` ADD COLUMN `default_layout_preset` VARCHAR(64) NOT NULL DEFAULT 'minimal_saas' AFTER `image_design_prompt`",
+        ] as $colName => $alterSql) {
+            $colCheck = $db->query("SHOW COLUMNS FROM `social_settings` LIKE '{$colName}'")->fetch();
+            if (!$colCheck) {
+                $db->exec($alterSql);
+            }
+        }
+        $defaultCaptionPrompt = "Brand: PonnoStack (ponnostack.shop) — Bangladesh's clean e-commerce website & COD order-management platform for Facebook (F-commerce) sellers.\n"
+            . "Tone: Friendly natural Bengali/Banglish, scroll-stopping first-line hook, 3-4 crisp bullet benefits, clear CTA to visit ponnostack.shop or inbox now, 5 relevant BD hashtags.";
+        $defaultImagePrompt = "Brand: PonnoStack (ponnostack.shop). Palette: Emerald green (#059669), crisp white (#ffffff), deep slate (#0f172a). Clean modern SaaS e-commerce graphic, sharp sans-serif headline, zero clutter, 1:1 square high-converting Facebook ad aesthetic.";
         $cntSocialCfg = (int)$db->query("SELECT COUNT(*) FROM `social_settings` WHERE `id` = 1")->fetchColumn();
         if ($cntSocialCfg === 0) {
-            $defaultPrompt = "Brand: PonnoStack (ponnostack.shop) — Bangladesh's clean, affordable e-commerce website & order-management platform for Facebook page (F-commerce) sellers.\n"
-                . "Design Style: Clean modern light aesthetic, emerald green (#059669) + crisp white + dark slate typography, uncluttered 1:1 square layout.\n"
-                . "Key Benefits to Highlight: Launch own website in 5 minutes, Cash on Delivery (COD) order tracking, Steadfast/Pathao/RedX courier ready, automatic invoice & profit tracking.\n"
-                . "Caption Style: Friendly natural Bengali/Banglish hook, 3-4 short bullet points, strong CTA to visit ponnostack.shop or inbox now.";
-            $insCfg = $db->prepare("INSERT INTO `social_settings` (`id`, `universal_prompt`, `daily_limit`, `slot_times_json`) VALUES (1, ?, 3, '[\"10:00\",\"15:00\",\"20:00\"]')");
-            $insCfg->execute([$defaultPrompt]);
+            $insCfg = $db->prepare("INSERT INTO `social_settings` (`id`, `universal_prompt`, `caption_prompt`, `image_design_prompt`, `default_layout_preset`, `daily_limit`, `slot_times_json`) VALUES (1, ?, ?, ?, 'minimal_saas', 3, '[\"10:00\",\"15:00\",\"20:00\"]')");
+            $insCfg->execute([$defaultCaptionPrompt, $defaultCaptionPrompt, $defaultImagePrompt]);
+        } else {
+            $updSeed = $db->prepare("UPDATE `social_settings` SET `caption_prompt` = COALESCE(NULLIF(`caption_prompt`, ''), ?), `image_design_prompt` = COALESCE(NULLIF(`image_design_prompt`, ''), ?) WHERE `id` = 1");
+            $updSeed->execute([$defaultCaptionPrompt, $defaultImagePrompt]);
         }
         $logs[] = "Table 'social_settings' verified / created successfully.";
 
@@ -481,6 +496,10 @@ class Migration
             `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
             `status` ENUM('GENERATING','DRAFT','SCHEDULED','PUBLISHING','PUBLISHED','FAILED') NOT NULL DEFAULT 'GENERATING',
             `topic_hint` VARCHAR(255) DEFAULT '',
+            `caption_hint` TEXT DEFAULT NULL,
+            `image_hint` TEXT DEFAULT NULL,
+            `layout_preset` VARCHAR(64) NOT NULL DEFAULT 'minimal_saas',
+            `regenerate_mode` VARCHAR(32) NOT NULL DEFAULT 'both',
             `prompt_used` TEXT DEFAULT NULL,
             `caption` TEXT DEFAULT NULL,
             `image_url` VARCHAR(500) DEFAULT '',
@@ -499,6 +518,17 @@ class Migration
             INDEX `idx_sp_status_sched` (`status`, `scheduled_at_bdt`),
             INDEX `idx_sp_date` (`scheduled_date`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;");
+        foreach ([
+            'caption_hint' => "ALTER TABLE `social_posts` ADD COLUMN `caption_hint` TEXT DEFAULT NULL AFTER `topic_hint`",
+            'image_hint' => "ALTER TABLE `social_posts` ADD COLUMN `image_hint` TEXT DEFAULT NULL AFTER `caption_hint`",
+            'layout_preset' => "ALTER TABLE `social_posts` ADD COLUMN `layout_preset` VARCHAR(64) NOT NULL DEFAULT 'minimal_saas' AFTER `image_hint`",
+            'regenerate_mode' => "ALTER TABLE `social_posts` ADD COLUMN `regenerate_mode` VARCHAR(32) NOT NULL DEFAULT 'both' AFTER `layout_preset`",
+        ] as $colName => $alterSql) {
+            $colCheck = $db->query("SHOW COLUMNS FROM `social_posts` LIKE '{$colName}'")->fetch();
+            if (!$colCheck) {
+                $db->exec($alterSql);
+            }
+        }
         $logs[] = "Table 'social_posts' verified / created successfully.";
 
         return $logs;

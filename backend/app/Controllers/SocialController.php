@@ -11,6 +11,45 @@ use App\Core\Env;
 
 class SocialController extends Controller
 {
+    public const LAYOUT_PRESETS = [
+        'minimal_saas' => [
+            'id' => 'minimal_saas',
+            'name' => 'Minimal SaaS Clean',
+            'summary' => 'Clean white card + emerald accent, big top headline, sleek dashboard/phone mockup in center, website URL footer.',
+            'rules' => '1:1 square minimalist light-mode SaaS marketing poster. Pure white/soft-mint background, bold dark-slate headline at top, sleek floating e-commerce store UI mockup in the center, emerald green (#059669) CTA pill at bottom reading "ponnostack.shop". Minimal text, maximum whitespace, crisp studio lighting.',
+        ],
+        'bold_offer' => [
+            'id' => 'bold_offer',
+            'name' => 'Bold Offer / Promo Banner',
+            'summary' => 'High-contrast emerald gradient banner, oversized hero typography, badge highlight, strong call-to-action button.',
+            'rules' => '1:1 square high-converting promotional Facebook ad banner. Rich emerald-to-teal gradient background with subtle geometric grid, bold white display headline, bright amber highlight badge, clean modern e-commerce icons, bottom white CTA button for PonnoStack.',
+        ],
+        'before_after' => [
+            'id' => 'before_after',
+            'name' => 'Before vs After Split',
+            'summary' => 'Split-screen comparison: left messy inbox/manual orders (red), right clean PonnoStack auto dashboard (emerald).',
+            'rules' => '1:1 square split-screen comparison graphic. Left side soft red tint showing chaotic manual inbox/notebook order stress; right side clean bright emerald & white showing organized PonnoStack e-commerce storefront & automated COD orders. Clear visual contrast, modern flat 3D SaaS illustration.',
+        ],
+        'feature_checklist' => [
+            'id' => 'feature_checklist',
+            'name' => 'Feature Checklist Card',
+            'summary' => 'Clean structured infographic with top title and 3-4 icon checkmarks (COD, Courier, Website, Profit).',
+            'rules' => '1:1 square structured SaaS infographic poster on crisp off-white canvas. Top emerald header bar with short bold title, 3-4 clean rounded feature cards with green check icons (Website, COD Tracking, Courier Sync, Auto Profit), subtle PonnoStack footer branding.',
+        ],
+        'dark_spotlight' => [
+            'id' => 'dark_spotlight',
+            'name' => 'Dark Premium Spotlight',
+            'summary' => 'Sleek dark slate background with glowing emerald rim light and futuristic glassmorphism store showcase.',
+            'rules' => '1:1 square premium dark-mode tech poster. Deep charcoal/slate (#0f172a) background with subtle glowing emerald green ambient light, sleek glassmorphism e-commerce analytics & storefront showcase floating in 3D, sharp white headline typography, PonnoStack branding at bottom.',
+        ],
+        'custom_layout' => [
+            'id' => 'custom_layout',
+            'name' => 'Custom Layout (Full Control)',
+            'summary' => 'Follows your exact Image Prompt & Unique Layout instructions freely without forcing a template.',
+            'rules' => 'Follow the user custom image layout, visual style, text placement, and composition instructions verbatim while keeping 1:1 square social-media-ready quality.',
+        ],
+    ];
+
     private function getJsonBody(): array
     {
         $raw = file_get_contents('php://input');
@@ -49,6 +88,9 @@ class SocialController extends Controller
         if (!$row) {
             return [
                 'universal_prompt' => '',
+                'caption_prompt' => '',
+                'image_design_prompt' => '',
+                'default_layout_preset' => 'minimal_saas',
                 'daily_limit' => 3,
                 'slot_times' => ['10:00', '15:00', '20:00'],
                 'fb_page_id' => '',
@@ -62,13 +104,14 @@ class SocialController extends Controller
         }
         $row['slot_times'] = array_values($slots);
         $row['daily_limit'] = max(1, min(10, (int)($row['daily_limit'] ?? 3)));
+        $row['caption_prompt'] = trim((string)($row['caption_prompt'] ?? '')) ?: (string)($row['universal_prompt'] ?? '');
+        $row['image_design_prompt'] = trim((string)($row['image_design_prompt'] ?? '')) ?: (string)($row['universal_prompt'] ?? '');
+        $row['default_layout_preset'] = isset(self::LAYOUT_PRESETS[$row['default_layout_preset'] ?? ''])
+            ? (string)$row['default_layout_preset']
+            : 'minimal_saas';
         return $row;
     }
 
-    /**
-     * Auto-calculates next available (date, slot_index, time, scheduled_at_bdt)
-     * enforcing the daily limit (default 3/day) and rolling over cleanly to the next day once full.
-     */
     private function computeNextAvailableSlot(\PDO $db, array $cfg, ?string $startDate = null): array
     {
         $tz = new \DateTimeZone('Asia/Dhaka');
@@ -87,7 +130,6 @@ class SocialController extends Controller
         $todayStr = $now->format('Y-m-d');
         $nowPlus5m = $now->modify('+5 minutes');
 
-        // Scan up to 60 days ahead to find the first open slot
         $stmt = $db->prepare(
             "SELECT `slot_index` FROM `social_posts`
              WHERE `scheduled_date` = ? AND `status` IN ('SCHEDULED','PUBLISHING','PUBLISHED')"
@@ -109,7 +151,6 @@ class SocialController extends Controller
                         $hhmm = '20:00';
                     }
                     $candidate = new \DateTimeImmutable("{$dayStr} {$hhmm}:00", $tz);
-                    // Skip slots already in the past for today
                     if ($dayStr === $todayStr && $candidate <= $nowPlus5m) {
                         continue;
                     }
@@ -150,9 +191,6 @@ class SocialController extends Controller
         return "{$scheme}://{$host}{$scriptDir}/" . ltrim($relPath, '/');
     }
 
-    /**
-     * GET /api/social/overview (Admin)
-     */
     public function overview(): void
     {
         if (!$this->requireAdminOrFail()) {
@@ -184,13 +222,7 @@ class SocialController extends Controller
         }
         unset($p);
 
-        $kpi = [
-            'draft' => 0,
-            'generating' => 0,
-            'scheduled' => 0,
-            'published' => 0,
-            'failed' => 0,
-        ];
+        $kpi = ['draft' => 0, 'generating' => 0, 'scheduled' => 0, 'published' => 0, 'failed' => 0];
         $dayCounts = [];
         foreach ($posts as $p) {
             $st = strtolower((string)$p['status']);
@@ -206,12 +238,16 @@ class SocialController extends Controller
         $this->success([
             'settings' => [
                 'universal_prompt' => $cfg['universal_prompt'],
+                'caption_prompt' => $cfg['caption_prompt'],
+                'image_design_prompt' => $cfg['image_design_prompt'],
+                'default_layout_preset' => $cfg['default_layout_preset'],
                 'daily_limit' => $cfg['daily_limit'],
                 'slot_times' => $cfg['slot_times'],
                 'fb_page_id' => $cfg['fb_page_id'] ?? '',
                 'has_fb_token' => trim((string)($cfg['fb_page_access_token'] ?? '')) !== '',
                 'auto_publish_enabled' => (int)($cfg['auto_publish_enabled'] ?? 1) === 1,
             ],
+            'layout_presets' => array_values(self::LAYOUT_PRESETS),
             'next_slot' => $nextSlot,
             'kpi' => $kpi,
             'day_counts' => $dayCounts,
@@ -219,9 +255,6 @@ class SocialController extends Controller
         ]);
     }
 
-    /**
-     * POST /api/social/settings (Admin)
-     */
     public function saveSettings(): void
     {
         if (!$this->requireAdminOrFail()) {
@@ -231,7 +264,12 @@ class SocialController extends Controller
         $db = Database::getConnection();
         $existing = $this->getSettingsRow($db);
 
-        $prompt = trim((string)($body['universal_prompt'] ?? $existing['universal_prompt']));
+        $captionPrompt = trim((string)($body['caption_prompt'] ?? $existing['caption_prompt']));
+        $imageDesignPrompt = trim((string)($body['image_design_prompt'] ?? $existing['image_design_prompt']));
+        $defaultPreset = trim((string)($body['default_layout_preset'] ?? $existing['default_layout_preset']));
+        if (!isset(self::LAYOUT_PRESETS[$defaultPreset])) {
+            $defaultPreset = 'minimal_saas';
+        }
         $dailyLimit = max(1, min(10, (int)($body['daily_limit'] ?? $existing['daily_limit'] ?? 3)));
         $slotTimes = is_array($body['slot_times'] ?? null) ? $body['slot_times'] : $existing['slot_times'];
         $cleanSlots = [];
@@ -254,12 +292,16 @@ class SocialController extends Controller
 
         $stmt = $db->prepare(
             "UPDATE `social_settings`
-             SET `universal_prompt` = ?, `daily_limit` = ?, `slot_times_json` = ?,
+             SET `universal_prompt` = ?, `caption_prompt` = ?, `image_design_prompt` = ?,
+                 `default_layout_preset` = ?, `daily_limit` = ?, `slot_times_json` = ?,
                  `fb_page_id` = ?, `fb_page_access_token` = ?, `auto_publish_enabled` = ?
              WHERE `id` = 1"
         );
         $stmt->execute([
-            $prompt,
+            $captionPrompt,
+            $captionPrompt,
+            $imageDesignPrompt,
+            $defaultPreset,
             $dailyLimit,
             json_encode($cleanSlots),
             $fbPageId,
@@ -267,12 +309,9 @@ class SocialController extends Controller
             $autoPublish,
         ]);
 
-        $this->success(['saved' => true], 'Social settings updated');
+        $this->success(['saved' => true], 'Presets & Facebook settings saved');
     }
 
-    /**
-     * POST /api/social/generate (Admin) — queues a new AI image+caption draft (or regenerates image)
-     */
     public function generateDraft(): void
     {
         if (!$this->requireAdminOrFail()) {
@@ -283,33 +322,56 @@ class SocialController extends Controller
         $cfg = $this->getSettingsRow($db);
 
         $postId = (int)($body['post_id'] ?? 0);
-        $topicHint = trim((string)($body['topic_hint'] ?? ''));
-        $regenImageOnly = !empty($body['regenerate_image_only']);
+        $captionHint = trim((string)($body['caption_hint'] ?? $body['topic_hint'] ?? ''));
+        $imageHint = trim((string)($body['image_hint'] ?? ''));
+        $layoutPreset = trim((string)($body['layout_preset'] ?? $cfg['default_layout_preset']));
+        if (!isset(self::LAYOUT_PRESETS[$layoutPreset])) {
+            $layoutPreset = $cfg['default_layout_preset'];
+        }
+        $regenMode = trim((string)($body['regenerate_mode'] ?? ''));
+        if (!in_array($regenMode, ['both', 'image_only', 'caption_only'], true)) {
+            $regenMode = !empty($body['regenerate_image_only']) ? 'image_only' : 'both';
+        }
+        $topicSummary = mb_substr($captionHint !== '' ? $captionHint : $imageHint, 0, 250);
 
         if ($postId > 0) {
             $stmt = $db->prepare(
                 "UPDATE `social_posts`
-                 SET `status` = 'GENERATING', `topic_hint` = ?, `regenerate_image_only` = ?, `error_message` = NULL
+                 SET `status` = 'GENERATING', `topic_hint` = ?, `caption_hint` = ?, `image_hint` = ?,
+                     `layout_preset` = ?, `regenerate_mode` = ?, `regenerate_image_only` = ?, `error_message` = NULL
                  WHERE `id` = ?"
             );
-            $stmt->execute([$topicHint, $regenImageOnly ? 1 : 0, $postId]);
-            $this->success(['post_id' => $postId, 'status' => 'GENERATING'], 'Regeneration queued for PonnoStack Agent');
+            $stmt->execute([
+                $topicSummary,
+                $captionHint,
+                $imageHint,
+                $layoutPreset,
+                $regenMode,
+                $regenMode === 'image_only' ? 1 : 0,
+                $postId,
+            ]);
+            $this->success(['post_id' => $postId, 'status' => 'GENERATING', 'mode' => $regenMode], 'Regeneration queued for PonnoStack Agent');
             return;
         }
 
         $stmt = $db->prepare(
-            "INSERT INTO `social_posts` (`status`, `topic_hint`, `prompt_used`, `regenerate_image_only`)
-             VALUES ('GENERATING', ?, ?, 0)"
+            "INSERT INTO `social_posts`
+                (`status`, `topic_hint`, `caption_hint`, `image_hint`, `layout_preset`, `regenerate_mode`, `prompt_used`, `regenerate_image_only`)
+             VALUES ('GENERATING', ?, ?, ?, ?, ?, ?, 0)"
         );
-        $stmt->execute([$topicHint, $cfg['universal_prompt']]);
+        $stmt->execute([
+            $topicSummary,
+            $captionHint,
+            $imageHint,
+            $layoutPreset,
+            $regenMode,
+            $cfg['caption_prompt'],
+        ]);
         $newId = (int)$db->lastInsertId();
 
-        $this->success(['post_id' => $newId, 'status' => 'GENERATING'], 'AI image & caption generation queued');
+        $this->success(['post_id' => $newId, 'status' => 'GENERATING', 'mode' => $regenMode], 'AI generation queued');
     }
 
-    /**
-     * POST /api/social/upload-image (Admin) — optional manual image upload for a draft/new post
-     */
     public function uploadImage(): void
     {
         if (!$this->requireAdminOrFail()) {
@@ -359,9 +421,6 @@ class SocialController extends Controller
         ], 'Image uploaded');
     }
 
-    /**
-     * POST /api/social/schedule (Admin) — approves draft into the 3/day rollover schedule & returns next slot!
-     */
     public function schedulePost(): void
     {
         if (!$this->requireAdminOrFail()) {
@@ -381,7 +440,6 @@ class SocialController extends Controller
             return;
         }
 
-        // Auto-assign 3-per-day slot unless custom date+time provided
         $slot = $this->computeNextAvailableSlot($db, $cfg, $customDate ?: null);
         $schedDate = $slot['scheduled_date'];
         $slotIndex = (int)$slot['slot_index'];
@@ -399,7 +457,6 @@ class SocialController extends Controller
                 $slotIndex = $existingOnDay + 1;
                 $schedAtBdt = "{$customDate} {$customTime}:00";
             }
-            // If customDate already hit the 3/day limit, $slot already rolled over to the next open day!
         }
 
         if ($postId > 0) {
@@ -429,9 +486,6 @@ class SocialController extends Controller
         ], "Scheduled for {$schedAtBdt} BDT (Slot {$slotIndex}/{$cfg['daily_limit']})");
     }
 
-    /**
-     * POST /api/social/post-update (Admin) — edit caption, reschedule, retry, or post now
-     */
     public function updatePost(): void
     {
         if (!$this->requireAdminOrFail()) {
@@ -474,9 +528,6 @@ class SocialController extends Controller
         $this->success(['post_id' => $postId], 'Post updated');
     }
 
-    /**
-     * POST /api/social/post-delete (Admin)
-     */
     public function deletePost(): void
     {
         if (!$this->requireAdminOrFail()) {
@@ -503,9 +554,6 @@ class SocialController extends Controller
         $this->success(['deleted' => true]);
     }
 
-    /**
-     * GET /api/social/agent-poll (VPS Agent)
-     */
     public function agentPoll(): void
     {
         if (!$this->checkVpsKey()) {
@@ -515,15 +563,21 @@ class SocialController extends Controller
         $db = Database::getConnection();
         $cfg = $this->getSettingsRow($db);
 
-        // 1. Check for oldest GENERATING job
         $genJob = $db->query(
-            "SELECT `id`, `topic_hint`, `caption`, `image_prompt`, `regenerate_image_only`
+            "SELECT `id`, `topic_hint`, `caption_hint`, `image_hint`, `layout_preset`,
+                    `regenerate_mode`, `caption`, `image_prompt`, `regenerate_image_only`
              FROM `social_posts`
              WHERE `status` = 'GENERATING'
              ORDER BY `id` ASC LIMIT 1"
         )->fetch() ?: null;
 
-        // 2. Check for oldest due SCHEDULED post (when auto_publish_enabled=1)
+        if ($genJob) {
+            $presetKey = (string)($genJob['layout_preset'] ?? $cfg['default_layout_preset']);
+            $presetObj = self::LAYOUT_PRESETS[$presetKey] ?? self::LAYOUT_PRESETS['minimal_saas'];
+            $genJob['layout_preset_name'] = $presetObj['name'];
+            $genJob['layout_preset_rules'] = $presetObj['rules'];
+        }
+
         $duePost = null;
         if ((int)($cfg['auto_publish_enabled'] ?? 1) === 1) {
             $tz = new \DateTimeZone('Asia/Dhaka');
@@ -550,6 +604,8 @@ class SocialController extends Controller
 
         $this->success([
             'universal_prompt' => $cfg['universal_prompt'],
+            'caption_prompt' => $cfg['caption_prompt'],
+            'image_design_prompt' => $cfg['image_design_prompt'],
             'pending_generation' => $genJob,
             'due_post' => $duePost,
             'fb_config' => [
@@ -559,9 +615,6 @@ class SocialController extends Controller
         ]);
     }
 
-    /**
-     * POST /api/social/generation-result (VPS Agent)
-     */
     public function generationResult(): void
     {
         $body = $this->getJsonBody();
@@ -586,7 +639,7 @@ class SocialController extends Controller
 
         $caption = trim((string)($body['caption'] ?? ''));
         $imagePrompt = trim((string)($body['image_prompt'] ?? ''));
-        $provider = trim((string)($body['provider'] ?? 'gemini'));
+        $provider = trim((string)($body['provider'] ?? ''));
         $imgRelUrl = '';
 
         $b64 = (string)($body['image_base64'] ?? '');
@@ -607,18 +660,26 @@ class SocialController extends Controller
 
         $stmt = $db->prepare(
             "UPDATE `social_posts`
-             SET `status` = 'DRAFT', `caption` = ?, `image_prompt` = ?,
+             SET `status` = 'DRAFT',
+                 `caption` = IF(? != '', ?, `caption`),
+                 `image_prompt` = IF(? != '', ?, `image_prompt`),
                  `image_url` = IF(? != '', ?, `image_url`),
-                 `image_provider` = ?, `regenerate_image_only` = 0, `error_message` = NULL
+                 `image_provider` = IF(? != '', ?, `image_provider`),
+                 `regenerate_image_only` = 0,
+                 `regenerate_mode` = 'both',
+                 `error_message` = NULL
              WHERE `id` = ?"
         );
-        $stmt->execute([$caption, $imagePrompt, $imgRelUrl, $imgRelUrl, $provider, $postId]);
+        $stmt->execute([
+            $caption, $caption,
+            $imagePrompt, $imagePrompt,
+            $imgRelUrl, $imgRelUrl,
+            $provider, $provider,
+            $postId,
+        ]);
         $this->success(['post_id' => $postId, 'image_url' => $imgRelUrl]);
     }
 
-    /**
-     * POST /api/social/publish-result (VPS Agent)
-     */
     public function publishResult(): void
     {
         $body = $this->getJsonBody();
