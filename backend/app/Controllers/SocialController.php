@@ -261,6 +261,62 @@ class SocialController extends Controller
         ];
     }
 
+    /**
+     * Safely applies a natural random offset (-25 to +25 minutes) to a scheduled BDT slot timestamp.
+     * Never changes calendar date, never swaps adjacent slot order, and respects Meta's >=10m rule.
+     */
+    private function applyNaturalSlotJitter(string $scheduledAtBdt, array $slotTimes, int $slotIndex): string
+    {
+        $tz = new \DateTimeZone('Asia/Dhaka');
+        try {
+            $base = new \DateTimeImmutable($scheduledAtBdt, $tz);
+        } catch (\Throwable $e) {
+            return $scheduledAtBdt;
+        }
+        $dayStr = $base->format('Y-m-d');
+        $baseMin = ((int)$base->format('H')) * 60 + (int)$base->format('i');
+
+        $maxJitter = 25;
+        $sortedMins = [];
+        foreach ($slotTimes as $t) {
+            if (preg_match('/^(\d{2}):(\d{2})$/', (string)$t, $m)) {
+                $sortedMins[] = ((int)$m[1]) * 60 + (int)$m[2];
+            }
+        }
+        sort($sortedMins);
+        $idx0 = max(0, $slotIndex - 1);
+        if ($idx0 > 0 && isset($sortedMins[$idx0 - 1])) {
+            $gapPrev = $baseMin - $sortedMins[$idx0 - 1];
+            if ($gapPrev > 0) {
+                $maxJitter = min($maxJitter, max(0, (int)floor($gapPrev / 3)));
+            }
+        }
+        if (isset($sortedMins[$idx0 + 1])) {
+            $gapNext = $sortedMins[$idx0 + 1] - $baseMin;
+            if ($gapNext > 0) {
+                $maxJitter = min($maxJitter, max(0, (int)floor($gapNext / 3)));
+            }
+        }
+        if ($maxJitter < 2) {
+            return $base->format('Y-m-d H:i:00');
+        }
+
+        $newMin = $baseMin + random_int(-$maxJitter, $maxJitter);
+        $newMin = max(15, min(23 * 60 + 45, $newMin));
+
+        $now = new \DateTimeImmutable('now', $tz);
+        if ($dayStr === $now->format('Y-m-d')) {
+            $minAllowed = ((int)$now->format('H')) * 60 + (int)$now->format('i') + 15;
+            if ($minAllowed <= 23 * 60 + 45 && $newMin < $minAllowed) {
+                $newMin = min(23 * 60 + 45, max($baseMin, $minAllowed));
+            }
+        }
+
+        $hh = str_pad((string)intdiv($newMin, 60), 2, '0', STR_PAD_LEFT);
+        $mm = str_pad((string)($newMin % 60), 2, '0', STR_PAD_LEFT);
+        return "{$dayStr} {$hh}:{$mm}:00";
+    }
+
     private function httpPostForm(string $url, array $fields, int $timeout = 45): array
     {
         if (!function_exists('curl_init')) {
@@ -672,6 +728,7 @@ class SocialController extends Controller
                     $schedAtBdt = "{$customDate} {$customTime}:00";
                 }
             }
+            $schedAtBdt = $this->applyNaturalSlotJitter($schedAtBdt, $cfg['slot_times'], $slotIndex);
             $schedDt = new \DateTimeImmutable($schedAtBdt, $tz);
             $schedUnix = $schedDt->getTimestamp();
         }
@@ -764,7 +821,12 @@ class SocialController extends Controller
         $fullPath = ($rel !== '' && str_starts_with($rel, 'uploads/social/')) ? (dirname(__DIR__, 2) . '/' . $rel) : null;
         $mime = ($fullPath && is_file($fullPath)) ? (mime_content_type($fullPath) ?: 'image/jpeg') : null;
         $tz = new \DateTimeZone('Asia/Dhaka');
-        $dt = new \DateTimeImmutable((string)($row['scheduled_at_bdt'] ?: 'now'), $tz);
+        $jitteredAt = $this->applyNaturalSlotJitter(
+            (string)($row['scheduled_at_bdt'] ?: 'now'),
+            $cfg['slot_times'],
+            (int)($row['slot_index'] ?? 1)
+        );
+        $dt = new \DateTimeImmutable($jitteredAt, $tz);
 
         $fbRes = $this->publishOrScheduleToFacebook(
             (string)($cfg['fb_page_id'] ?? ''),
@@ -784,8 +846,8 @@ class SocialController extends Controller
 
         $this->deleteLocalImage($rel);
         $db->prepare(
-            "UPDATE `social_posts` SET `status` = 'SCHEDULED', `image_url` = '', `image_provider` = 'fb_native', `fb_post_id` = ?, `fb_post_url` = ?, `error_message` = NULL WHERE `id` = ?"
-        )->execute([(string)$fbRes['fb_post_id'], (string)$fbRes['fb_post_url'], (int)$row['id']]);
+            "UPDATE `social_posts` SET `status` = 'SCHEDULED', `scheduled_at_bdt` = ?, `image_url` = '', `image_provider` = 'fb_native', `fb_post_id` = ?, `fb_post_url` = ?, `error_message` = NULL WHERE `id` = ?"
+        )->execute([$jitteredAt, (string)$fbRes['fb_post_id'], (string)$fbRes['fb_post_url'], (int)$row['id']]);
 
         $this->success(['post_id' => (int)$row['id'], 'fb_post_id' => (string)$fbRes['fb_post_id']], 'Pushed to Facebook Native Schedule!');
     }
