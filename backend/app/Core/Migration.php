@@ -454,6 +454,53 @@ class Migration
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;");
         $logs[] = "Table 'lead_hunt_jobs' verified / created successfully.";
 
+        // 19. Create 'social_settings' table (Dept 2 · FB Auto-Poster config)
+        $db->exec("CREATE TABLE IF NOT EXISTS `social_settings` (
+            `id` INT PRIMARY KEY DEFAULT 1,
+            `universal_prompt` TEXT NOT NULL,
+            `daily_limit` INT NOT NULL DEFAULT 3,
+            `slot_times_json` VARCHAR(255) NOT NULL DEFAULT '[\"10:00\",\"15:00\",\"20:00\"]',
+            `fb_page_id` VARCHAR(120) DEFAULT '',
+            `fb_page_access_token` TEXT DEFAULT NULL,
+            `auto_publish_enabled` TINYINT(1) NOT NULL DEFAULT 1,
+            `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;");
+        $cntSocialCfg = (int)$db->query("SELECT COUNT(*) FROM `social_settings` WHERE `id` = 1")->fetchColumn();
+        if ($cntSocialCfg === 0) {
+            $defaultPrompt = "Brand: PonnoStack (ponnostack.shop) — Bangladesh's clean, affordable e-commerce website & order-management platform for Facebook page (F-commerce) sellers.\n"
+                . "Design Style: Clean modern light aesthetic, emerald green (#059669) + crisp white + dark slate typography, uncluttered 1:1 square layout.\n"
+                . "Key Benefits to Highlight: Launch own website in 5 minutes, Cash on Delivery (COD) order tracking, Steadfast/Pathao/RedX courier ready, automatic invoice & profit tracking.\n"
+                . "Caption Style: Friendly natural Bengali/Banglish hook, 3-4 short bullet points, strong CTA to visit ponnostack.shop or inbox now.";
+            $insCfg = $db->prepare("INSERT INTO `social_settings` (`id`, `universal_prompt`, `daily_limit`, `slot_times_json`) VALUES (1, ?, 3, '[\"10:00\",\"15:00\",\"20:00\"]')");
+            $insCfg->execute([$defaultPrompt]);
+        }
+        $logs[] = "Table 'social_settings' verified / created successfully.";
+
+        // 20. Create 'social_posts' table (Dept 2 · FB Auto-Poster queue & monitor)
+        $db->exec("CREATE TABLE IF NOT EXISTS `social_posts` (
+            `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            `status` ENUM('GENERATING','DRAFT','SCHEDULED','PUBLISHING','PUBLISHED','FAILED') NOT NULL DEFAULT 'GENERATING',
+            `topic_hint` VARCHAR(255) DEFAULT '',
+            `prompt_used` TEXT DEFAULT NULL,
+            `caption` TEXT DEFAULT NULL,
+            `image_url` VARCHAR(500) DEFAULT '',
+            `image_prompt` TEXT DEFAULT NULL,
+            `image_provider` VARCHAR(80) DEFAULT '',
+            `regenerate_image_only` TINYINT(1) NOT NULL DEFAULT 0,
+            `scheduled_date` DATE DEFAULT NULL,
+            `slot_index` TINYINT NOT NULL DEFAULT 1,
+            `scheduled_at_bdt` DATETIME DEFAULT NULL,
+            `fb_post_id` VARCHAR(120) DEFAULT '',
+            `fb_post_url` VARCHAR(500) DEFAULT '',
+            `error_message` TEXT DEFAULT NULL,
+            `published_at` DATETIME DEFAULT NULL,
+            `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            INDEX `idx_sp_status_sched` (`status`, `scheduled_at_bdt`),
+            INDEX `idx_sp_date` (`scheduled_date`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;");
+        $logs[] = "Table 'social_posts' verified / created successfully.";
+
         return $logs;
     }
 }
