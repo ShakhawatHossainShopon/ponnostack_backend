@@ -45,12 +45,34 @@ $apiBase = '../api';
     @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
   </style>
 </head>
-<body class="min-h-screen flex bg-slate-50 text-slate-900">
+<body class="min-h-screen flex flex-col md:flex-row bg-slate-50 text-slate-900 overflow-x-hidden">
 
-<!-- Sidebar (Pure Light Mode) -->
-<aside class="w-64 bg-white border-r border-slate-200 flex flex-col justify-between shrink-0 sticky top-0 h-screen">
+<!-- Mobile Top App Bar (md:hidden) -->
+<header class="md:hidden sticky top-0 z-40 h-14 px-3 bg-white/95 backdrop-blur border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
+  <div class="flex items-center gap-2.5 min-w-0">
+    <button type="button" onclick="toggleMobileSidebar(true)" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center shrink-0 cursor-pointer" aria-label="Open menu">
+      <i data-lucide="menu" class="w-5 h-5"></i>
+    </button>
+    <div class="min-w-0">
+      <div id="mob-top-title" class="text-xs font-extrabold text-slate-900 truncate">AI Workspace</div>
+      <div class="text-[10px] font-bold text-emerald-700">v<?= htmlspecialchars($appVersion) ?> · PonnoStack</div>
+    </div>
+  </div>
+  <div class="flex items-center gap-1.5 shrink-0">
+    <button type="button" onclick="manualRefresh(this)" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold flex items-center gap-1 cursor-pointer">
+      <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+    </button>
+    <a href="../admin/index.php?page=dashboard" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 text-[11px] font-bold">Admin</a>
+  </div>
+</header>
+
+<!-- Mobile Drawer Backdrop -->
+<div id="mobile-drawer-backdrop" onclick="toggleMobileSidebar(false)" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-[1px] z-40 md:hidden"></div>
+
+<!-- Sidebar (Desktop Sticky + Mobile Slide-Over Drawer) -->
+<aside id="ai-sidebar" class="fixed inset-y-0 left-0 z-50 w-72 -translate-x-full md:translate-x-0 md:sticky md:top-0 md:w-64 bg-white border-r border-slate-200 flex flex-col justify-between shrink-0 h-screen overflow-y-auto transition-transform duration-200 ease-out">
   <div>
-    <div class="h-16 px-5 flex items-center justify-between border-b border-slate-100">
+    <div class="h-16 px-4 md:px-5 flex items-center justify-between border-b border-slate-100">
       <div class="flex items-center space-x-2.5">
         <div class="w-9 h-9 rounded-xl bg-emerald-700 text-white flex items-center justify-center font-extrabold shadow-sm">
           <i data-lucide="bot" class="w-5 h-5"></i>
@@ -60,43 +82,50 @@ $apiBase = '../api';
           <span class="text-[10px] font-bold text-emerald-700 uppercase tracking-wider">v<?= htmlspecialchars($appVersion) ?> · Light Mode</span>
         </div>
       </div>
+      <button type="button" onclick="toggleMobileSidebar(false)" class="md:hidden w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center cursor-pointer" aria-label="Close menu">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
     </div>
 
     <div class="p-3 space-y-1">
       <div class="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Workspace</div>
-      <button onclick="switchTab('overview')" id="nav-overview" class="nav-item active w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs border border-transparent hover:bg-slate-50 text-left">
+      <button onclick="switchTab('overview')" id="nav-overview" class="nav-item active w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs border border-transparent hover:bg-slate-50 text-left cursor-pointer">
         <i data-lucide="layout-dashboard" class="w-4 h-4"></i> Overview
       </button>
-      <button onclick="switchTab('vps')" id="nav-vps" class="nav-item w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs border border-transparent hover:bg-slate-50 text-left">
-        <i data-lucide="cpu" class="w-4 h-4"></i> VPS & AI Brain
+      <button onclick="switchTab('vps')" id="nav-vps" class="nav-item w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs border border-transparent hover:bg-slate-50 text-left cursor-pointer">
+        <i data-lucide="cpu" class="w-4 h-4"></i> VPS &amp; AI Brain
       </button>
 
       <div class="px-3 pt-4 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Dept 1 · Lead Dept</div>
-      <button onclick="switchTab('playbook')" id="nav-playbook" class="nav-item w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs border border-transparent hover:bg-slate-50 text-left">
+      <button onclick="switchTab('playbook')" id="nav-playbook" class="nav-item w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs border border-transparent hover:bg-slate-50 text-left cursor-pointer">
         <i data-lucide="sparkles" class="w-4 h-4"></i> AI Lead Hunter
       </button>
-      <button onclick="switchTab('templates')" id="nav-templates" class="nav-item w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs border border-transparent hover:bg-slate-50 text-left">
+      <button onclick="switchTab('templates')" id="nav-templates" class="nav-item w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs border border-transparent hover:bg-slate-50 text-left cursor-pointer">
         <i data-lucide="message-square-text" class="w-4 h-4"></i> Outreach Templates
       </button>
-      <button onclick="switchTab('keywords')" id="nav-keywords" class="nav-item w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs border border-transparent hover:bg-slate-50 text-left">
-        <i data-lucide="key-round" class="w-4 h-4"></i> Keywords & AI Research
+      <button onclick="switchTab('keywords')" id="nav-keywords" class="nav-item w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs border border-transparent hover:bg-slate-50 text-left cursor-pointer">
+        <i data-lucide="key-round" class="w-4 h-4"></i> Keywords &amp; AI Research
       </button>
-      <button onclick="switchTab('get_fb')" id="nav-get_fb" class="nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs border border-transparent hover:bg-slate-50 text-left">
+      <button onclick="switchTab('get_fb')" id="nav-get_fb" class="nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs border border-transparent hover:bg-slate-50 text-left cursor-pointer">
         <span class="flex items-center gap-2.5"><i data-lucide="inbox" class="w-4 h-4"></i> Get FB Profile</span>
         <span id="badge-staged" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">0</span>
       </button>
-      <button onclick="switchTab('quickly')" id="nav-quickly" class="nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs border border-transparent hover:bg-slate-50 text-left">
+      <button onclick="switchTab('quickly')" id="nav-quickly" class="nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs border border-transparent hover:bg-slate-50 text-left cursor-pointer">
         <span class="flex items-center gap-2.5"><i data-lucide="send" class="w-4 h-4"></i> QuicklyTool</span>
         <span id="badge-pending" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">0</span>
       </button>
-      <button onclick="switchTab('analytics')" id="nav-analytics" class="nav-item w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs border border-transparent hover:bg-slate-50 text-left">
+      <button onclick="switchTab('analytics')" id="nav-analytics" class="nav-item w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs border border-transparent hover:bg-slate-50 text-left cursor-pointer">
         <i data-lucide="bar-chart-3" class="w-4 h-4"></i> Analytics
       </button>
 
       <div class="px-3 pt-4 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Dept 2 · Social Dept</div>
-      <button onclick="switchTab('social')" id="nav-social" class="nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs border border-transparent hover:bg-slate-50 text-left">
-        <span class="flex items-center gap-2.5"><i data-lucide="calendar-clock" class="w-4 h-4"></i> FB Auto-Poster</span>
+      <button onclick="switchTab('social')" id="nav-social" class="nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs border border-transparent hover:bg-slate-50 text-left cursor-pointer">
+        <span class="flex items-center gap-2.5"><i data-lucide="image" class="w-4 h-4"></i> FB Image Poster</span>
         <span id="badge-social-sched" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-800">0</span>
+      </button>
+      <button onclick="switchTab('social_video')" id="nav-social_video" class="nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs border border-transparent hover:bg-slate-50 text-left cursor-pointer">
+        <span class="flex items-center gap-2.5"><i data-lucide="clapperboard" class="w-4 h-4 text-purple-600"></i> FB Video Manager</span>
+        <span id="badge-video-sched" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-800">0</span>
       </button>
     </div>
   </div>
@@ -109,35 +138,35 @@ $apiBase = '../api';
 </aside>
 
 <!-- Main Content -->
-<main class="flex-1 p-6 max-w-7xl mx-auto w-full overflow-y-auto">
+<main class="flex-1 min-w-0 p-3 sm:p-5 lg:p-6 max-w-7xl mx-auto w-full overflow-x-hidden pb-20 md:pb-6">
   <!-- Toast Container -->
-  <div id="toast-box" class="fixed top-4 right-4 z-50 space-y-2"></div>
+  <div id="toast-box" class="fixed top-16 md:top-4 right-3 left-3 sm:left-auto sm:right-4 z-[60] space-y-2 max-w-sm"></div>
 
   <!-- Live Top Sync Bar -->
-  <div class="mb-5 flex flex-wrap items-center justify-between gap-3 bg-white px-4 py-2.5 rounded-2xl border border-slate-200 shadow-xs text-xs">
-    <div class="flex items-center gap-2.5">
-      <span id="global-sync-spinner" class="w-3.5 h-3.5 border-2 border-emerald-600 border-t-transparent rounded-full spinner"></span>
-      <span id="global-sync-text" class="font-semibold text-slate-600">Syncing live status...</span>
+  <div class="mb-4 flex flex-wrap items-center justify-between gap-2 bg-white px-3 sm:px-4 py-2 rounded-2xl border border-slate-200 shadow-xs text-[11px] sm:text-xs">
+    <div class="flex items-center gap-2 min-w-0">
+      <span id="global-sync-spinner" class="w-3.5 h-3.5 border-2 border-emerald-600 border-t-transparent rounded-full spinner shrink-0"></span>
+      <span id="global-sync-text" class="font-semibold text-slate-600 truncate">Syncing live status...</span>
     </div>
-    <div class="flex flex-wrap items-center gap-3">
-      <span id="daily-can-gen-pill" class="px-3 py-1 rounded-full font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200">
+    <div class="flex flex-wrap items-center gap-2">
+      <span id="daily-can-gen-pill" class="px-2.5 py-0.5 rounded-full font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] sm:text-xs">
         🟢 Can Generate Today (0 / 50)
       </span>
-      <span id="cycle-reset-text" class="text-slate-500 font-medium">Resets daily at 3:00 AM BDT</span>
-      <button onclick="manualRefresh(this)" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold cursor-pointer">
+      <span id="cycle-reset-text" class="hidden sm:inline text-slate-500 font-medium text-[11px]">Resets daily at 3:00 AM BDT</span>
+      <button onclick="manualRefresh(this)" class="hidden md:inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold cursor-pointer">
         <i data-lucide="refresh-cw" class="w-3 h-3"></i> Refresh
       </button>
     </div>
   </div>
 
   <!-- TAB: OVERVIEW -->
-  <section id="tab-overview" class="tab-pane active space-y-5">
-    <div class="flex items-center justify-between">
+  <section id="tab-overview" class="tab-pane active space-y-4">
+    <div class="flex flex-wrap items-center justify-between gap-2.5">
       <div>
-        <h1 class="text-xl font-extrabold text-slate-900">AI Workspace Overview</h1>
-        <p class="text-xs text-slate-500">Daily 50-Lead BDT Cycle (Resets 3:00 AM BDT) · End-to-End F-Commerce Outreach</p>
+        <h1 class="text-lg sm:text-xl font-extrabold text-slate-900">AI Workspace Overview</h1>
+        <p class="text-[11px] sm:text-xs text-slate-500">Daily 50-Lead BDT Cycle (Resets 3:00 AM BDT) · End-to-End F-Commerce Outreach</p>
       </div>
-      <button onclick="switchTab('playbook')" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-sm cursor-pointer">
+      <button onclick="switchTab('playbook')" class="px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-sm cursor-pointer">
         + Start AI Lead Hunt
       </button>
     </div>
@@ -251,7 +280,7 @@ $apiBase = '../api';
       <!-- LIVE AGENT HUNT STATUS & TIMELINE -->
       <div id="hunt-status-panel" class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
         <!-- Interactive 5-Step Pipeline Stepper -->
-        <div class="grid grid-cols-5 gap-2 text-center text-[10px] font-bold">
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center text-[10px] font-bold">
           <div id="step-pill-1" class="px-2 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-400">1. Queued</div>
           <div id="step-pill-2" class="px-2 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-400">2. Hunting</div>
           <div id="step-pill-3" class="px-2 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-400">3. Verifying</div>
@@ -496,16 +525,16 @@ https://demo.ponnostack.shop
     </div>
 
     <!-- MANUAL PASTE & PENDING QUEUE -->
-    <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
-      <div class="flex items-center justify-between">
+    <div class="bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
         <h2 class="text-sm font-extrabold text-slate-900">Manual Paste Facebook Page Links</h2>
-        <button onclick="saveManualLinks(this)" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold">✓ Save to Pending Queue</button>
+        <button onclick="saveManualLinks(this)" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold cursor-pointer">✓ Save to Pending Queue</button>
       </div>
       <textarea id="manual-links-input" rows="3" placeholder="Paste one Facebook Page URL per line: https://www.facebook.com/page1" class="w-full p-3 rounded-xl border border-slate-200 text-xs outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
 
-      <div class="flex items-center justify-between pt-2">
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
         <h3 class="text-sm font-bold text-slate-800">Pending Outreach Queue (<span id="pending-tbl-count">0</span>)</h3>
-        <button onclick="deleteAllPending(this)" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold">Delete All Pending</button>
+        <button onclick="deleteAllPending(this)" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold cursor-pointer">Delete All Pending</button>
       </div>
       <div class="overflow-x-auto">
         <table class="w-full text-left text-xs">
@@ -626,15 +655,19 @@ https://demo.ponnostack.shop
     </div>
 
     <!-- Per-Date Outreach Calendar -->
-    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-3">
+    <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-xs space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h2 class="text-sm font-extrabold text-slate-900">Outreach Calendar (Per-Date Leads Sent)</h2>
         <span class="text-[11px] text-slate-500">Every date cell shows exact outreach count</span>
       </div>
-      <div class="grid grid-cols-7 gap-2 text-center text-[10px] font-bold uppercase text-slate-400">
-        <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+      <div class="overflow-x-auto pb-1">
+        <div class="min-w-[440px] space-y-2">
+          <div class="grid grid-cols-7 gap-2 text-center text-[10px] font-bold uppercase text-slate-400">
+            <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+          </div>
+          <div id="an-calendar-grid" class="grid grid-cols-7 gap-2 text-xs"></div>
+        </div>
       </div>
-      <div id="an-calendar-grid" class="grid grid-cols-7 gap-2 text-xs"></div>
     </div>
 
     <!-- Pipeline Breakdown + Recent Logs -->
@@ -674,30 +707,30 @@ https://demo.ponnostack.shop
 
     <!-- Compact Connection + KPI Bar -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-2.5">
-      <div class="lg:col-span-7 bg-white px-3.5 py-2.5 rounded-xl border border-slate-200 shadow-2xs flex items-center justify-between gap-2.5">
-        <div class="flex items-center gap-2.5 min-w-0">
+      <div class="lg:col-span-7 bg-white px-3.5 py-2.5 rounded-xl border border-slate-200 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div class="flex items-start sm:items-center gap-2.5 min-w-0">
           <div id="soc-fb-avatar" class="w-9 h-9 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-700 font-extrabold text-xs shrink-0 overflow-hidden">FB</div>
-          <div class="min-w-0">
+          <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-1.5">
-              <span id="soc-fb-status-badge" class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-50 text-amber-800 border border-amber-200">Not Connected</span>
+              <span id="soc-fb-status-badge" class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-50 text-amber-800 border border-amber-200">Not Connected</span>
               <a id="soc-fb-page-link" href="#" target="_blank" class="hidden text-xs font-extrabold text-slate-900 hover:text-emerald-700 truncate"></a>
             </div>
-            <div id="soc-fb-meta" class="text-[10px] text-slate-500 truncate">Open Setup to connect your Facebook Page</div>
+            <div id="soc-fb-meta" class="text-[10px] text-slate-500 break-words mt-0.5">Open Setup to connect your Facebook Page</div>
             <div id="soc-fb-token-meta" class="text-[10px] text-slate-400"></div>
           </div>
         </div>
-        <button type="button" onclick="verifySocialFb()" id="btn-verify-fb" class="px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 text-[11px] font-bold shrink-0 cursor-pointer">
+        <button type="button" onclick="verifySocialFb()" id="btn-verify-fb" class="w-full sm:w-auto px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 text-[11px] font-bold shrink-0 cursor-pointer">
           Verify FB
         </button>
       </div>
 
-      <div class="lg:col-span-5 bg-white px-3.5 py-2.5 rounded-xl border border-slate-200 shadow-2xs flex items-center justify-between gap-2.5">
+      <div class="lg:col-span-5 bg-white px-3.5 py-2.5 rounded-xl border border-slate-200 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
         <div class="min-w-0">
           <div class="text-[10px] font-bold uppercase text-slate-400">24/7 Schedule Mode</div>
-          <div id="soc-agent-badge" class="text-xs font-extrabold text-emerald-700 mt-0.5 truncate">🟢 Facebook Native (No Laptop)</div>
-          <div id="soc-auto-pub-badge" class="text-[10px] text-slate-500 truncate">Direct Meta Schedule · Zero Disk Storage</div>
+          <div id="soc-agent-badge" class="text-xs font-extrabold text-emerald-700 mt-0.5">🟢 Facebook Native (No Laptop)</div>
+          <div id="soc-auto-pub-badge" class="text-[10px] text-slate-500">Direct Meta Schedule · Zero Disk Storage</div>
         </div>
-        <div class="flex items-center gap-1.5 text-center shrink-0">
+        <div class="grid grid-cols-3 sm:flex items-center gap-1.5 text-center shrink-0">
           <div class="px-2.5 py-1 rounded-lg bg-indigo-50 border border-indigo-100">
             <div id="soc-kpi-sched" class="text-sm font-extrabold text-indigo-900 leading-none">0</div>
             <div class="text-[9px] font-bold text-indigo-600 mt-0.5">Queue</div>
@@ -898,7 +931,252 @@ https://demo.ponnostack.shop
       <div id="soc-posts-list" class="space-y-2.5"></div>
     </div>
   </section>
+
+  <!-- ==================== DEPT 2 · FB VIDEO MANAGER (100% SEPARATE VIDEO CALENDAR, <=100MB CHUNKED) ==================== -->
+  <section id="tab-social_video" class="tab-pane space-y-3.5 max-w-5xl">
+    <!-- Compact Top Bar -->
+    <div class="flex flex-wrap items-center justify-between gap-2.5">
+      <div>
+        <h1 class="text-lg font-extrabold text-slate-900 flex items-center gap-2">
+          <i data-lucide="clapperboard" class="w-5 h-5 text-purple-600"></i>
+          <span>Dept 2 · Facebook Video Manager</span>
+        </h1>
+        <p class="text-[11px] text-slate-500">100% separate Video Calendar (default 1 video/day at 06:00 PM BDT) · Max 100 MB · 24/7 Facebook Native Schedule.</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <a id="vid-meta-suite-btn" href="https://business.facebook.com/latest/posts/scheduled_posts" target="_blank"
+           class="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-[11px] font-bold flex items-center gap-1.5 shadow-2xs">
+          <i data-lucide="external-link" class="w-3.5 h-3.5"></i> FB Scheduled
+        </a>
+        <button type="button" onclick="document.getElementById('vid-settings-card')?.classList.toggle('hidden')"
+                class="px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-[11px] font-bold text-slate-700 flex items-center gap-1.5 shadow-2xs cursor-pointer">
+          <i data-lucide="settings-2" class="w-3.5 h-3.5"></i> Video Slots
+        </button>
+      </div>
+    </div>
+
+    <!-- Shared FB Page + Video KPI Strip -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-2.5">
+      <div class="lg:col-span-7 bg-white px-3.5 py-2.5 rounded-xl border border-slate-200 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div class="flex items-start sm:items-center gap-2.5 min-w-0">
+          <div id="vid-fb-avatar" class="w-9 h-9 rounded-lg bg-purple-50 border border-purple-200 flex items-center justify-center text-purple-700 font-extrabold text-xs shrink-0 overflow-hidden">FB</div>
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span id="vid-fb-status-badge" class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-50 text-amber-800 border border-amber-200">Checking...</span>
+              <span id="vid-fb-page-name" class="text-xs font-extrabold text-slate-900 truncate"></span>
+            </div>
+            <div id="vid-fb-token-meta" class="text-[10px] text-slate-500 mt-0.5"></div>
+          </div>
+        </div>
+        <button type="button" onclick="switchTab('social'); toggleSocialSettings();" class="w-full sm:w-auto px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold shrink-0 cursor-pointer">
+          FB Setup
+        </button>
+      </div>
+
+      <div class="lg:col-span-5 bg-white px-3.5 py-2.5 rounded-xl border border-slate-200 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div class="min-w-0">
+          <div class="text-[10px] font-bold uppercase text-purple-600">Video Schedule Mode</div>
+          <div class="text-xs font-extrabold text-emerald-700 mt-0.5">🟢 FB Native 24/7 (Max 100 MB)</div>
+          <div class="text-[10px] text-slate-500">Chunked Direct Stream · Zero Disk Storage</div>
+        </div>
+        <div class="grid grid-cols-2 sm:flex items-center gap-1.5 text-center shrink-0">
+          <div class="px-2.5 py-1 rounded-lg bg-purple-50 border border-purple-100">
+            <div id="vid-kpi-sched" class="text-sm font-extrabold text-purple-900 leading-none">0</div>
+            <div class="text-[9px] font-bold text-purple-600 mt-0.5">Queued</div>
+          </div>
+          <div class="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-100">
+            <div id="vid-kpi-pub" class="text-sm font-extrabold text-emerald-700 leading-none">0</div>
+            <div class="text-[9px] font-bold text-emerald-600 mt-0.5">Published</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Collapsible Video Daily Limit & Time Slots Setup (Separate from Images!) -->
+    <div id="vid-settings-card" class="hidden bg-white p-4 rounded-xl border border-purple-200 shadow-xs space-y-3">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+        <div>
+          <h2 class="text-xs font-extrabold text-slate-900">Video Daily Slot Setup (Separate from Images)</h2>
+          <p class="text-[10px] text-slate-500">Default: 1 video/day at 06:00 PM BDT (&plusmn;25m natural random jitter).</p>
+        </div>
+        <button type="button" onclick="document.getElementById('vid-settings-card').classList.add('hidden')" class="text-xs text-slate-400 hover:text-slate-700 font-bold cursor-pointer">Close &times;</button>
+      </div>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <div>
+          <label class="block text-[11px] font-bold text-slate-700 mb-1">Videos / Day (1–3)</label>
+          <input id="vid-set-limit" type="number" min="1" max="3" value="1" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold">
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-700 mb-1">Video Slot 1 (BDT)</label>
+          <input id="vid-set-slot1" type="time" value="18:00" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono">
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-700 mb-1">Video Slot 2 (Optional)</label>
+          <input id="vid-set-slot2" type="time" value="12:30" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono">
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-700 mb-1">Video Slot 3 (Optional)</label>
+          <input id="vid-set-slot3" type="time" value="21:00" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono">
+        </div>
+      </div>
+      <div class="flex justify-end">
+        <button type="button" id="btn-vid-save-settings" onclick="savePonnoVideoSettings()" class="px-4 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold cursor-pointer">
+          Save Video Slots
+        </button>
+      </div>
+    </div>
+
+    <!-- Separate 3–7 Day Video Slot Calendar -->
+    <div class="bg-white p-3.5 sm:p-4 rounded-xl border border-purple-200/80 shadow-xs space-y-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-xs sm:text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
+            <i data-lucide="calendar-days" class="w-4 h-4 text-purple-600"></i>
+            <span>Dedicated Video Slot Calendar (BDT · Separate from Images)</span>
+          </h2>
+          <p id="vid-cal-progress-text" class="text-[10px] text-slate-500 mt-0.5">Loading video calendar...</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button type="button" onclick="setPonnoVideoDays(3)" data-vdays="3" class="vid-days-btn px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-slate-100 text-slate-700 cursor-pointer">3 Days</button>
+          <button type="button" onclick="setPonnoVideoDays(5)" data-vdays="5" class="vid-days-btn px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-slate-100 text-slate-700 cursor-pointer">5 Days</button>
+          <button type="button" onclick="setPonnoVideoDays(7)" data-vdays="7" class="vid-days-btn px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-purple-600 text-white cursor-pointer">7 Days</button>
+          <input id="vid-start-date" type="date" onchange="loadPonnoVideoOverview(true)" class="border border-slate-300 rounded-lg px-2 py-1 text-[11px] font-mono text-slate-700 bg-white">
+        </div>
+      </div>
+
+      <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+        <div id="vid-cal-progress-bar" class="h-full bg-gradient-to-r from-purple-500 to-indigo-600 rounded-full transition-all duration-300" style="width:0%"></div>
+      </div>
+
+      <div id="vid-date-calendar-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-2">
+        <div class="col-span-full py-4 text-center text-xs text-slate-400">Loading 7-day video calendar...</div>
+      </div>
+    </div>
+
+    <!-- Compact Manual Video Uploader with Real Live Progress Bar -->
+    <div class="bg-white p-3.5 sm:p-4 rounded-xl border border-slate-200 shadow-xs space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 rounded-md bg-purple-100 text-purple-800 text-[10px] font-extrabold uppercase">Video Post</span>
+          <h2 class="text-xs sm:text-sm font-extrabold text-slate-900">Upload &amp; Schedule Video (Max 100 MB)</h2>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="vid-target-slot-banner" class="px-2.5 py-1 rounded-lg bg-purple-50 text-purple-900 border border-purple-200 text-[10px] font-extrabold">Target: Next Open Video Slot</span>
+          <button type="button" id="btn-vid-clear-custom-slot" onclick="clearPonnoVideoCustomSlot()" class="hidden text-[10px] font-bold text-slate-500 hover:text-slate-800 underline cursor-pointer">Auto Slot</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-start">
+        <!-- Left: Compact Video Dropzone & Preview -->
+        <div class="md:col-span-5 space-y-1.5">
+          <label id="vid-dropzone" class="relative block rounded-xl overflow-hidden border-2 border-dashed border-slate-300 hover:border-purple-500 bg-slate-50 h-44 sm:h-48 flex flex-col items-center justify-center cursor-pointer transition">
+            <video id="vid-preview-player" controls muted playsinline class="w-full h-full object-contain bg-black hidden"></video>
+            <div id="vid-placeholder" class="text-center px-3 py-2 space-y-1">
+              <div class="w-10 h-10 rounded-xl bg-purple-50 text-purple-700 mx-auto flex items-center justify-center">
+                <i data-lucide="video" class="w-5 h-5"></i>
+              </div>
+              <div class="text-xs font-extrabold text-slate-700">Click or Drop Video Here</div>
+              <div class="text-[10px] text-slate-400">MP4, MOV, WEBP/WEBM · Max 100 MB (~2 min)</div>
+            </div>
+            <input id="vid-file-input" type="file" accept="video/mp4,video/quicktime,video/webm,video/*" class="hidden" onchange="onPonnoVideoFilePicked(this)">
+            <button type="button" id="btn-vid-clear-file" onclick="event.preventDefault(); event.stopPropagation(); clearPonnoVideoFile();"
+                    class="hidden absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-slate-900/80 hover:bg-rose-600 text-white text-xs font-bold flex items-center justify-center shadow cursor-pointer">&times;</button>
+          </label>
+          <div id="vid-file-meta" class="hidden text-[10px] text-slate-600 text-center font-mono bg-slate-100 rounded-lg px-2 py-1 truncate"></div>
+        </div>
+
+        <!-- Right: Title, Caption, Date/Time, Live Progress Bar & Actions -->
+        <div class="md:col-span-7 space-y-2.5">
+          <div>
+            <label class="block text-[11px] font-extrabold text-slate-700 mb-1">Video Title (Optional)</label>
+            <input id="vid-title-input" type="text" maxlength="200" placeholder="Short catchy video title..."
+                   class="w-full border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-purple-500/30">
+          </div>
+          <div>
+            <label class="block text-[11px] font-extrabold text-slate-700 mb-1">Video Caption / Description</label>
+            <textarea id="vid-caption-input" rows="3" placeholder="Write your Facebook video caption / hashtags here..."
+                      class="w-full border border-slate-300 rounded-xl p-2.5 text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-purple-500/30 resize-y"></textarea>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[10px] font-bold text-slate-500 mb-0.5">Video Date (1/day)</label>
+              <input id="vid-manual-date" type="date" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-mono bg-slate-50">
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-slate-500 mb-0.5">Video Time (BDT)</label>
+              <input id="vid-manual-time" type="time" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-mono bg-slate-50">
+            </div>
+          </div>
+
+          <!-- Real-Time Chunked Upload Progress Box -->
+          <div id="vid-progress-box" class="hidden p-3 rounded-xl bg-purple-50 border border-purple-200 space-y-1.5">
+            <div class="flex items-center justify-between gap-2 text-[11px]">
+              <span id="vid-progress-label" class="font-extrabold text-purple-900 truncate">Starting upload...</span>
+              <span id="vid-progress-pct" class="font-mono font-black text-purple-700 shrink-0">0%</span>
+            </div>
+            <div class="w-full h-2.5 bg-purple-200/70 rounded-full overflow-hidden">
+              <div id="vid-progress-bar" class="h-full bg-gradient-to-r from-purple-600 to-indigo-600 rounded-full transition-all duration-150" style="width:0%"></div>
+            </div>
+            <div class="flex items-center justify-between text-[10px] text-purple-700">
+              <span id="vid-progress-detail" class="font-mono">0.0 / 0.0 MB</span>
+              <button type="button" onclick="cancelPonnoVideoUpload()" class="px-2 py-0.5 rounded bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold cursor-pointer">Cancel</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 pt-0.5">
+            <button type="button" id="btn-vid-schedule" onclick="submitPonnoVideo(false)"
+                    class="col-span-2 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-extrabold shadow-2xs flex items-center justify-center gap-1.5 cursor-pointer">
+              <i data-lucide="calendar-plus" class="w-3.5 h-3.5"></i>
+              <span>Schedule Video &rarr;</span>
+            </button>
+            <button type="button" id="btn-vid-postnow" onclick="submitPonnoVideo(true)"
+                    class="py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold shadow-2xs flex items-center justify-center gap-1.5 cursor-pointer">
+              <i data-lucide="send" class="w-3.5 h-3.5"></i>
+              <span>Post Now</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Separate Scheduled Videos Queue -->
+    <div class="bg-white p-3.5 sm:p-4 rounded-xl border border-slate-200 shadow-xs space-y-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-xs sm:text-sm font-extrabold text-slate-900">Facebook Native Scheduled Videos</h2>
+          <p id="vid-last-pub-info" class="text-[10px] text-slate-500">All videos are scheduled directly on Facebook (24/7, zero server disk storage).</p>
+        </div>
+      </div>
+      <div id="vid-queue-list" class="space-y-2"></div>
+    </div>
+  </section>
 </main>
+
+<!-- Mobile Bottom Quick Navigation Bar (md:hidden) -->
+<nav class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-slate-200 px-1 py-1.5">
+  <div class="grid grid-cols-5 gap-0.5 text-center">
+    <button type="button" onclick="switchTab('overview')" id="mob-nav-overview" class="mob-tab-btn flex flex-col items-center justify-center py-1 rounded-lg text-emerald-700 cursor-pointer">
+      <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+      <span class="text-[10px] font-bold mt-0.5">Home</span>
+    </button>
+    <button type="button" onclick="switchTab('playbook')" id="mob-nav-playbook" class="mob-tab-btn flex flex-col items-center justify-center py-1 rounded-lg text-slate-500 cursor-pointer">
+      <i data-lucide="sparkles" class="w-4 h-4"></i>
+      <span class="text-[10px] font-bold mt-0.5">Hunter</span>
+    </button>
+    <button type="button" onclick="switchTab('social')" id="mob-nav-social" class="mob-tab-btn flex flex-col items-center justify-center py-1 rounded-lg text-slate-500 cursor-pointer">
+      <i data-lucide="image" class="w-4 h-4"></i>
+      <span class="text-[10px] font-bold mt-0.5">Image</span>
+    </button>
+    <button type="button" onclick="switchTab('social_video')" id="mob-nav-social_video" class="mob-tab-btn flex flex-col items-center justify-center py-1 rounded-lg text-slate-500 cursor-pointer">
+      <i data-lucide="clapperboard" class="w-4 h-4"></i>
+      <span class="text-[10px] font-bold mt-0.5">Video</span>
+    </button>
+    <button type="button" onclick="toggleMobileSidebar(true)" class="mob-tab-btn flex flex-col items-center justify-center py-1 rounded-lg text-slate-500 cursor-pointer">
+      <i data-lucide="menu" class="w-4 h-4"></i>
+      <span class="text-[10px] font-bold mt-0.5">Menu</span>
+    </button>
+  </div>
+</nav>
 
 <script>
 const API = <?= json_encode($apiBase) ?>;
@@ -914,13 +1192,52 @@ function toast(msg, type = 'ok') {
   setTimeout(() => el.remove(), 3500);
 }
 
+const TAB_TITLES = {
+  overview: 'AI Workspace Overview',
+  vps: 'VPS & AI Brain',
+  playbook: 'AI Lead Hunter',
+  templates: 'Outreach Templates',
+  keywords: 'Keywords & Research',
+  get_fb: 'Get FB Profile',
+  quickly: 'QuicklyTool',
+  analytics: 'Analytics',
+  social: 'FB Image Poster',
+  social_video: 'FB Video Manager',
+};
+
+function toggleMobileSidebar(open) {
+  const sb = document.getElementById('ai-sidebar');
+  const bd = document.getElementById('mobile-drawer-backdrop');
+  if (!sb || !bd) return;
+  if (open) {
+    sb.classList.remove('-translate-x-full');
+    bd.classList.remove('hidden');
+  } else {
+    sb.classList.add('-translate-x-full');
+    bd.classList.add('hidden');
+  }
+}
+
 function switchTab(name) {
   document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
   document.getElementById('tab-' + name)?.classList.add('active');
   document.getElementById('nav-' + name)?.classList.add('active');
+  document.querySelectorAll('.mob-tab-btn').forEach(b => {
+    b.classList.remove('text-emerald-700', 'bg-emerald-50');
+    b.classList.add('text-slate-500');
+  });
+  const mobActive = document.getElementById('mob-nav-' + name);
+  if (mobActive) {
+    mobActive.classList.remove('text-slate-500');
+    mobActive.classList.add('text-emerald-700', 'bg-emerald-50');
+  }
+  const mTitle = document.getElementById('mob-top-title');
+  if (mTitle) mTitle.textContent = TAB_TITLES[name] || 'AI Workspace';
+  toggleMobileSidebar(false);
   if (history.replaceState) history.replaceState(null, '', '#' + name);
   if (name === 'social') loadSocialOverview();
+  if (name === 'social_video') loadPonnoVideoOverview();
 }
 
 function setBtnLoading(btn, loading, loadingLabel = 'Working...') {
@@ -1078,13 +1395,13 @@ async function pollHuntStatus() {
     if (pill) {
       if (locked) {
         pill.textContent = `🔒 Daily Leads: Generated (${fetchedToday}/${quota}) · Cannot Generate`;
-        pill.className = 'px-3 py-1 rounded-full font-extrabold bg-rose-50 text-rose-800 border border-rose-200';
+        pill.className = 'px-2.5 py-1 rounded-xl font-extrabold bg-rose-50 text-rose-800 border border-rose-200 text-[10px] sm:text-xs leading-snug';
       } else if (fetchedToday > 0) {
         pill.textContent = `🟢 Daily Leads: ${fetchedToday}/${quota} · Can Generate (${quota - fetchedToday} left)`;
-        pill.className = 'px-3 py-1 rounded-full font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200';
+        pill.className = 'px-2.5 py-1 rounded-xl font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] sm:text-xs leading-snug';
       } else {
         pill.textContent = `🟢 Daily Leads: Not Generated Yet (0/${quota}) · Can Generate`;
-        pill.className = 'px-3 py-1 rounded-full font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200';
+        pill.className = 'px-2.5 py-1 rounded-xl font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] sm:text-xs leading-snug';
       }
     }
     if (resetEl && cycle.next_reset_bdt) {
@@ -2180,6 +2497,455 @@ async function deleteSocialPost(postId) {
   if (res.success) { toast('Deleted'); loadSocialOverview(true); }
 }
 
+// ==================== DEPT 2 · SEPARATE FB VIDEO MANAGER (CHUNKED <=100MB) ====================
+const PONNO_VID_MAX_BYTES = 100 * 1024 * 1024;
+const PONNO_VID_CHUNK_BYTES = 4 * 1024 * 1024; // 4 MB safe chunk for shared hosting
+let ponnoVidState = {
+  days: 7,
+  schedule: null,
+  customSlot: null,
+  settingsLoaded: false,
+  slotInitialized: false,
+  file: null,
+  durationSec: 0,
+  videos: [],
+  locked: false,
+  cancelled: false,
+  activeXhr: null,
+};
+
+function fmtVidDuration(sec) {
+  const s = Math.max(0, Math.round(Number(sec || 0)));
+  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+}
+
+function setPonnoVideoDays(days) {
+  ponnoVidState.days = Math.max(3, Math.min(7, Number(days || 7)));
+  ponnoVidState.customSlot = null;
+  document.querySelectorAll('.vid-days-btn').forEach(b => {
+    const active = Number(b.dataset.vdays) === ponnoVidState.days;
+    b.className = 'vid-days-btn px-2.5 py-1 rounded-lg text-[11px] font-extrabold cursor-pointer ' +
+      (active ? 'bg-purple-600 text-white shadow-2xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200');
+  });
+  loadPonnoVideoOverview(true);
+}
+
+function pickPonnoVideoSlot(dateStr, slotIndex, timeHhmm, label) {
+  ponnoVidState.customSlot = { scheduled_date: dateStr, slot_index: slotIndex, time_hhmm: timeHhmm, display_label: label };
+  const dInp = document.getElementById('vid-manual-date');
+  const tInp = document.getElementById('vid-manual-time');
+  if (dInp) dInp.value = dateStr;
+  if (tInp) tInp.value = timeHhmm;
+  renderPonnoVideoCalendar(ponnoVidState.schedule);
+}
+
+function clearPonnoVideoCustomSlot() {
+  ponnoVidState.customSlot = null;
+  const next = ponnoVidState.schedule?.next_open_slot;
+  if (next) {
+    document.getElementById('vid-manual-date').value = next.scheduled_date;
+    document.getElementById('vid-manual-time').value = next.time_hhmm;
+  }
+  renderPonnoVideoCalendar(ponnoVidState.schedule);
+}
+
+function onPonnoVideoFilePicked(input) {
+  const f = input.files?.[0];
+  if (!f) return;
+  if (!f.type || !f.type.startsWith('video/')) {
+    toast('Please select a valid video file (MP4, MOV, WEBM)', 'err');
+    input.value = '';
+    return;
+  }
+  if (f.size > PONNO_VID_MAX_BYTES) {
+    toast(`Video is ${(f.size / 1048576).toFixed(1)} MB — max allowed is 100 MB!`, 'err');
+    input.value = '';
+    return;
+  }
+  ponnoVidState.file = f;
+  ponnoVidState.durationSec = 0;
+  const player = document.getElementById('vid-preview-player');
+  const ph = document.getElementById('vid-placeholder');
+  const clr = document.getElementById('btn-vid-clear-file');
+  const meta = document.getElementById('vid-file-meta');
+  const objUrl = URL.createObjectURL(f);
+  player.src = objUrl;
+  player.onloadedmetadata = () => {
+    ponnoVidState.durationSec = Math.round(player.duration || 0);
+    if (meta) {
+      meta.textContent = `${f.name} · ${(f.size / 1048576).toFixed(1)} MB · ${fmtVidDuration(ponnoVidState.durationSec)}`;
+      meta.classList.remove('hidden');
+    }
+  };
+  player.classList.remove('hidden');
+  ph.classList.add('hidden');
+  clr.classList.remove('hidden');
+  if (meta) {
+    meta.textContent = `${f.name} · ${(f.size / 1048576).toFixed(1)} MB`;
+    meta.classList.remove('hidden');
+  }
+}
+
+function clearPonnoVideoFile() {
+  ponnoVidState.file = null;
+  ponnoVidState.durationSec = 0;
+  const inp = document.getElementById('vid-file-input');
+  const player = document.getElementById('vid-preview-player');
+  const ph = document.getElementById('vid-placeholder');
+  const clr = document.getElementById('btn-vid-clear-file');
+  const meta = document.getElementById('vid-file-meta');
+  if (inp) inp.value = '';
+  if (player) { player.pause(); player.src = ''; player.classList.add('hidden'); }
+  if (ph) ph.classList.remove('hidden');
+  if (clr) clr.classList.add('hidden');
+  if (meta) { meta.textContent = ''; meta.classList.add('hidden'); }
+}
+
+function renderPonnoVideoCalendar(sched) {
+  if (!sched) return;
+  ponnoVidState.schedule = sched;
+  const pct = sched.total_slots > 0 ? Math.min(100, Math.round((sched.booked_count / sched.total_slots) * 100)) : 0;
+  const bar = document.getElementById('vid-cal-progress-bar');
+  if (bar) bar.style.width = `${pct}%`;
+  const pt = document.getElementById('vid-cal-progress-text');
+  if (pt) {
+    const f = sched.days?.[0]?.date_short || '';
+    const l = sched.days?.length ? sched.days[sched.days.length - 1].date_short : '';
+    pt.textContent = `${f && l ? f + ' – ' + l + ' · ' : ''}Videos (${sched.booking_days}d · ${sched.daily_limit}/day): ${sched.booked_count}/${sched.total_slots} booked · ${sched.open_count} open`;
+  }
+  const sInp = document.getElementById('vid-start-date');
+  if (sInp && !sInp.value && sched.start_date) sInp.value = sched.start_date;
+
+  if (ponnoVidState.customSlot) {
+    let stillOpen = false;
+    (sched.days || []).forEach(d => (d.slots || []).forEach(sl => {
+      if (sl.scheduled_date === ponnoVidState.customSlot.scheduled_date && sl.slot_index === ponnoVidState.customSlot.slot_index && sl.status === 'open') stillOpen = true;
+    }));
+    if (!stillOpen) ponnoVidState.customSlot = null;
+  }
+
+  const target = ponnoVidState.customSlot || sched.next_open_slot;
+  const tb = document.getElementById('vid-target-slot-banner');
+  const cb = document.getElementById('btn-vid-clear-custom-slot');
+  if (tb) tb.textContent = target ? `Video Slot: ${target.display_label}` : `${sched.booking_days}d video window full!`;
+  if (cb) cb.classList.toggle('hidden', !ponnoVidState.customSlot);
+
+  const grid = document.getElementById('vid-date-calendar-grid');
+  if (!grid) return;
+  const nextOpen = sched.next_open_slot;
+  const escH = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+  grid.innerHTML = (sched.days || []).map(day => {
+    const shortD = (day.date_short || day.date || '').replace(/\s+\d{4}$/, '');
+    const slotsHtml = (day.slots || []).map(sl => {
+      const isSel = ponnoVidState.customSlot
+        ? (ponnoVidState.customSlot.scheduled_date === sl.scheduled_date && ponnoVidState.customSlot.slot_index === sl.slot_index)
+        : (nextOpen && nextOpen.scheduled_date === sl.scheduled_date && nextOpen.slot_index === sl.slot_index);
+      if (sl.status === 'booked' && sl.post) {
+        return `<div class="p-1.5 rounded-lg bg-purple-50 border border-purple-200" title="${escH(sl.post.label)}">
+          <div class="flex items-center justify-between"><span class="text-[10px] font-black text-purple-900">🎬 ${escH(sl.time_12h)}</span><span class="text-[9px] font-extrabold text-emerald-700">FB ✓</span></div>
+          <div class="text-[9px] text-purple-700 truncate mt-0.5">${escH(sl.post.label)}</div>
+        </div>`;
+      }
+      if (sl.status === 'past') {
+        return `<div class="px-2 py-1.5 rounded-lg bg-slate-100/70 border border-slate-200/70 text-[10px] text-slate-400 flex items-center justify-between"><span>${escH(sl.time_12h)}</span><span class="text-[9px]">Passed</span></div>`;
+      }
+      return `<button type="button" onclick="pickPonnoVideoSlot('${escH(sl.scheduled_date)}', ${sl.slot_index}, '${escH(sl.time_hhmm)}', '${escH(sl.display_label)}')"
+        class="w-full text-left px-2 py-1.5 rounded-lg border text-[10px] flex items-center justify-between transition cursor-pointer ${
+          isSel ? 'bg-purple-600 text-white border-purple-700 font-extrabold ring-2 ring-purple-300' : 'bg-white hover:bg-purple-50 text-slate-700 border-dashed border-slate-300 font-bold'
+        }"><span>🎬 ${escH(sl.time_12h)}</span><span class="text-[9px]">${isSel ? 'Next ✓' : 'Open'}</span></button>`;
+    }).join('');
+    return `<div class="rounded-xl border ${day.is_today ? 'border-purple-300 bg-purple-50/20' : 'border-slate-200 bg-slate-50/50'} p-2 space-y-1.5">
+      <div class="flex items-center justify-between gap-1 border-b border-slate-200/80 pb-1">
+        <span class="text-[10px] font-black text-slate-900">Day ${day.day_number}${day.is_today ? ' (Today)' : ''} · <span class="text-purple-700">${escH(shortD)}</span></span>
+        <span class="text-[9px] font-bold text-slate-500 shrink-0">${day.booked_count}/${day.daily_limit}</span>
+      </div>
+      <div class="flex items-center justify-between text-[10px] font-bold text-slate-600 leading-tight">
+        <span>${escH(day.date_label)}</span><span class="font-mono text-[9px] text-slate-400">${escH(day.date)}</span>
+      </div>
+      <div class="space-y-1 pt-0.5">${slotsHtml}</div>
+    </div>`;
+  }).join('');
+}
+
+async function loadPonnoVideoOverview(forceSlotUpdate = false) {
+  try {
+    const startDate = document.getElementById('vid-start-date')?.value || '';
+    const params = new URLSearchParams({ days: String(ponnoVidState.days || 7), _t: String(Date.now()) });
+    if (startDate) params.set('start_date', startDate);
+    const res = await fetch(`${API}/social/video/overview?${params.toString()}`, { cache: 'no-store' }).then(r => r.json());
+    if (!res.success || !res.data) return;
+    const d = res.data;
+    ponnoVidState.videos = d.videos || [];
+
+    document.getElementById('vid-kpi-sched').textContent = d.kpi?.scheduled || 0;
+    document.getElementById('vid-kpi-pub').textContent = d.kpi?.published_total || 0;
+    document.getElementById('badge-video-sched').textContent = d.kpi?.scheduled || 0;
+    const suiteBtn = document.getElementById('vid-meta-suite-btn');
+    if (suiteBtn && d.meta_suite_url) suiteBtn.href = d.meta_suite_url;
+
+    const fb = d.fb_info || {};
+    const stB = document.getElementById('vid-fb-status-badge');
+    const nm = document.getElementById('vid-fb-page-name');
+    const tm = document.getElementById('vid-fb-token-meta');
+    const av = document.getElementById('vid-fb-avatar');
+    if (fb.connected) {
+      stB.textContent = '🟢 Connected';
+      stB.className = 'px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200';
+      nm.textContent = fb.name || fb.page_id || '';
+      const expB = formatPonnoTokenExpiryBadge(fb);
+      tm.innerHTML = `<span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold ${expB.cls}">${expB.text}</span>`;
+      if (fb.picture_url) av.innerHTML = `<img src="${fb.picture_url}" class="w-full h-full object-cover" alt="">`;
+    } else {
+      stB.textContent = 'FB Not Connected';
+      nm.textContent = 'Connect Page in FB Image Poster Setup';
+      tm.textContent = '';
+    }
+
+    if (d.settings?.last_published_url) {
+      document.getElementById('vid-last-pub-info').innerHTML = `Last published video: <a href="${d.settings.last_published_url}" target="_blank" class="text-purple-700 font-bold hover:underline">View on FB &rarr;</a> (${d.settings.last_published_at || ''})`;
+    }
+    if (!ponnoVidState.settingsLoaded && d.settings) {
+      ponnoVidState.settingsLoaded = true;
+      document.getElementById('vid-set-limit').value = d.settings.daily_limit || 1;
+      const sl = d.settings.slot_times || ['18:00'];
+      document.getElementById('vid-set-slot1').value = sl[0] || '18:00';
+      if (sl[1]) document.getElementById('vid-set-slot2').value = sl[1];
+      if (sl[2]) document.getElementById('vid-set-slot3').value = sl[2];
+    }
+
+    if (d.schedule) {
+      renderPonnoVideoCalendar(d.schedule);
+      const tgt = ponnoVidState.customSlot || d.schedule.next_open_slot;
+      if (tgt && (!ponnoVidState.slotInitialized || forceSlotUpdate)) {
+        ponnoVidState.slotInitialized = true;
+        document.getElementById('vid-manual-date').value = tgt.scheduled_date;
+        document.getElementById('vid-manual-time').value = tgt.time_hhmm;
+      }
+    }
+
+    const qBox = document.getElementById('vid-queue-list');
+    if (qBox) {
+      if (!ponnoVidState.videos.length) {
+        qBox.innerHTML = '<div class="py-6 text-center text-xs text-slate-400">No scheduled videos yet. Upload a video above to schedule!</div>';
+      } else {
+        qBox.innerHTML = ponnoVidState.videos.map(v => `
+          <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row gap-3 items-start justify-between">
+            <div class="min-w-0 space-y-1 flex-1">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-purple-100 text-purple-800 border border-purple-200">🎬 FB VIDEO SCHEDULED</span>
+                <span class="text-[11px] font-bold text-slate-700">📅 ${v.scheduled_at_bdt} BDT</span>
+                <span class="text-[10px] font-mono text-slate-500">${(Number(v.file_size_bytes || 0) / 1048576).toFixed(1)} MB${v.duration_sec ? ' · ' + fmtVidDuration(v.duration_sec) : ''}</span>
+                ${v.fb_post_url ? `<a href="${v.fb_post_url}" target="_blank" class="text-[10px] font-extrabold text-purple-700 hover:underline">Meta Suite &nearr;</a>` : ''}
+              </div>
+              ${v.title ? `<div class="text-xs font-extrabold text-slate-900">${String(v.title).replace(/</g, '&lt;')}</div>` : ''}
+              <div class="text-xs text-slate-600 whitespace-pre-line line-clamp-2">${String(v.caption || v.file_name || '').replace(/</g, '&lt;')}</div>
+            </div>
+            <div class="flex sm:flex-col gap-1.5 shrink-0 text-[11px] font-bold">
+              <button onclick="ponnoVideoAction(${v.id}, 'post_now')" class="px-2.5 py-1 rounded-lg bg-emerald-700 text-white hover:bg-emerald-800 cursor-pointer">Post Now</button>
+              <button onclick="editPonnoVideoCaption(${v.id})" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 cursor-pointer">Edit</button>
+              <button onclick="deletePonnoVideo(${v.id})" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 cursor-pointer">Delete</button>
+            </div>
+          </div>`).join('');
+      }
+    }
+  } catch (e) { console.error('Video overview error:', e); }
+}
+
+async function savePonnoVideoSettings() {
+  const limit = Math.max(1, Math.min(3, Number(document.getElementById('vid-set-limit').value || 1)));
+  const slots = [
+    document.getElementById('vid-set-slot1').value || '18:00',
+    document.getElementById('vid-set-slot2').value || '12:30',
+    document.getElementById('vid-set-slot3').value || '21:00',
+  ].slice(0, limit);
+  const res = await fetch(`${API}/social/video/settings`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ daily_limit: limit, booking_days: ponnoVidState.days, slot_times: slots })
+  }).then(r => r.json());
+  if (res.success) { toast('Video slot settings saved!'); loadPonnoVideoOverview(true); }
+  else toast(res.message || 'Failed to save video settings', 'err');
+}
+
+function setPonnoVidProgress(visible, pct, label, detail) {
+  const box = document.getElementById('vid-progress-box');
+  if (!box) return;
+  box.classList.toggle('hidden', !visible);
+  if (visible) {
+    document.getElementById('vid-progress-bar').style.width = `${Math.max(0, Math.min(100, pct))}%`;
+    document.getElementById('vid-progress-pct').textContent = `${Math.round(pct)}%`;
+    document.getElementById('vid-progress-label').textContent = label || 'Uploading...';
+    document.getElementById('vid-progress-detail').textContent = detail || '';
+  }
+}
+
+function cancelPonnoVideoUpload() {
+  ponnoVidState.cancelled = true;
+  if (ponnoVidState.activeXhr) {
+    try { ponnoVidState.activeXhr.abort(); } catch (e) {}
+  }
+}
+
+function uploadPonnoChunkXhr(url, fd, onProgress) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    ponnoVidState.activeXhr = xhr;
+    xhr.open('POST', url, true);
+    xhr.upload.onprogress = e => { if (e.lengthComputable && onProgress) onProgress(e.loaded, e.total); };
+    xhr.onload = () => {
+      ponnoVidState.activeXhr = null;
+      try { resolve(JSON.parse(xhr.responseText || '{}')); } catch (err) { reject(new Error('Invalid server response')); }
+    };
+    xhr.onerror = () => { ponnoVidState.activeXhr = null; reject(new Error('Network error uploading video chunk')); };
+    xhr.onabort = () => { ponnoVidState.activeXhr = null; reject(new Error('UPLOAD_CANCELLED')); };
+    xhr.send(fd);
+  });
+}
+
+async function submitPonnoVideo(postNow) {
+  if (ponnoVidState.locked) {
+    toast('Wait until the current video finishes scheduling on Facebook!', 'err');
+    return;
+  }
+  const file = ponnoVidState.file;
+  if (!file) { toast('Please select a video file first (max 100 MB)', 'err'); return; }
+  if (file.size > PONNO_VID_MAX_BYTES) { toast('Video exceeds 100 MB limit!', 'err'); return; }
+
+  ponnoVidState.locked = true;
+  ponnoVidState.cancelled = false;
+  const activeBtn = document.getElementById(postNow ? 'btn-vid-postnow' : 'btn-vid-schedule');
+  const otherBtn = document.getElementById(postNow ? 'btn-vid-schedule' : 'btn-vid-postnow');
+  setBtnLoading(activeBtn, true, 'Uploading...');
+  if (otherBtn) { otherBtn.disabled = true; otherBtn.classList.add('opacity-50', 'pointer-events-none'); }
+
+  const totalMB = (file.size / 1048576).toFixed(1);
+  setPonnoVidProgress(true, 2, 'Step 1/3 · Initializing Facebook video session...', `0.0 / ${totalMB} MB`);
+
+  try {
+    // Step 1: Init session
+    const initRes = await fetch(`${API}/social/video/init`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        file_size: file.size,
+        file_name: file.name,
+        post_now: !!postNow,
+        scheduled_date: document.getElementById('vid-manual-date').value,
+        scheduled_time: document.getElementById('vid-manual-time').value,
+        slot_index: ponnoVidState.customSlot ? ponnoVidState.customSlot.slot_index : 0,
+      })
+    }).then(r => r.json());
+    if (!initRes.success || !initRes.data?.upload_session_id) {
+      throw new Error(initRes.message || 'Could not start Facebook video upload session');
+    }
+
+    const sess = initRes.data;
+    let startOffset = Number(sess.start_offset || 0);
+    let endOffset = Number(sess.end_offset || Math.min(file.size, PONNO_VID_CHUNK_BYTES));
+    let chunkNo = 0;
+
+    // Step 2: Stream <=4MB chunks with live progress bar
+    while (startOffset < file.size) {
+      if (ponnoVidState.cancelled) throw new Error('UPLOAD_CANCELLED');
+      chunkNo++;
+      const sliceEnd = Math.min(file.size, Math.min(endOffset > startOffset ? endOffset : startOffset + PONNO_VID_CHUNK_BYTES, startOffset + PONNO_VID_CHUNK_BYTES));
+      const chunkBlob = file.slice(startOffset, sliceEnd);
+      const fd = new FormData();
+      fd.append('upload_session_id', sess.upload_session_id);
+      fd.append('start_offset', String(startOffset));
+      fd.append('video_file_chunk', chunkBlob, 'chunk.mp4');
+
+      const cRes = await uploadPonnoChunkXhr(`${API}/social/video/chunk`, fd, (loaded) => {
+        const sentBytes = Math.min(file.size, startOffset + loaded);
+        const pct = 5 + (sentBytes / file.size) * 87;
+        setPonnoVidProgress(true, pct, `Step 2/3 · Uploading to Facebook (Chunk #${chunkNo})...`, `${(sentBytes / 1048576).toFixed(1)} / ${totalMB} MB`);
+      });
+      if (!cRes.success || !cRes.data) {
+        throw new Error(cRes.message || 'Chunk transfer failed');
+      }
+      const nextStart = Number(cRes.data.start_offset);
+      const nextEnd = Number(cRes.data.end_offset);
+      if (nextStart <= startOffset && nextStart < file.size) {
+        throw new Error('Facebook upload offset stalled — please retry');
+      }
+      startOffset = nextStart;
+      endOffset = nextEnd;
+      if (startOffset === endOffset) break;
+    }
+
+    if (ponnoVidState.cancelled) throw new Error('UPLOAD_CANCELLED');
+
+    // Step 3: Finish & Schedule natively on Facebook
+    setPonnoVidProgress(true, 96, 'Step 3/3 · Finalizing schedule on Facebook...', `${totalMB} / ${totalMB} MB`);
+    const finRes = await fetch(`${API}/social/video/finish`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        upload_session_id: sess.upload_session_id,
+        video_id: sess.video_id,
+        title: document.getElementById('vid-title-input').value.trim(),
+        caption: document.getElementById('vid-caption-input').value.trim(),
+        file_name: file.name,
+        file_size: file.size,
+        duration_sec: ponnoVidState.durationSec || 0,
+        post_now: !!postNow,
+        scheduled_date: sess.scheduled_date,
+        slot_index: sess.slot_index,
+        scheduled_at_bdt: sess.scheduled_at_bdt,
+        scheduled_unix: sess.scheduled_unix,
+      })
+    }).then(r => r.json());
+    if (!finRes.success) {
+      throw new Error(finRes.message || 'Facebook failed to finalize video');
+    }
+
+    setPonnoVidProgress(true, 100, 'Done! Scheduled on Facebook!', `${totalMB} / ${totalMB} MB`);
+    toast(finRes.message || 'Video scheduled natively on Facebook!');
+    document.getElementById('vid-title-input').value = '';
+    document.getElementById('vid-caption-input').value = '';
+    ponnoVidState.customSlot = null;
+    clearPonnoVideoFile();
+    setTimeout(() => setPonnoVidProgress(false), 1800);
+    await loadPonnoVideoOverview(true);
+  } catch (err) {
+    if (String(err?.message) === 'UPLOAD_CANCELLED') {
+      toast('Video upload cancelled', 'err');
+    } else {
+      toast(err?.message || 'Video upload failed', 'err');
+    }
+    setPonnoVidProgress(false);
+  } finally {
+    ponnoVidState.locked = false;
+    setBtnLoading(activeBtn, false);
+    if (otherBtn) { otherBtn.disabled = false; otherBtn.classList.remove('opacity-50', 'pointer-events-none'); }
+  }
+}
+
+async function ponnoVideoAction(id, action) {
+  const res = await fetch(`${API}/social/video/update`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ video_row_id: id, action })
+  }).then(r => r.json());
+  if (res.success) { toast(res.message || 'Updated'); loadPonnoVideoOverview(true); }
+  else toast(res.message || 'Error', 'err');
+}
+
+async function editPonnoVideoCaption(id) {
+  const v = ponnoVidState.videos.find(x => Number(x.id) === Number(id));
+  if (!v) return;
+  const updated = prompt('Edit Video Caption:', v.caption || '');
+  if (updated === null || !updated.trim()) return;
+  const res = await fetch(`${API}/social/video/update`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ video_row_id: id, action: 'edit', caption: updated.trim() })
+  }).then(r => r.json());
+  if (res.success) { toast('Video caption updated!'); loadPonnoVideoOverview(false); }
+}
+
+async function deletePonnoVideo(id) {
+  if (!confirm('Cancel this scheduled video on Facebook and remove it?')) return;
+  const res = await fetch(`${API}/social/video/delete`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ video_row_id: id })
+  }).then(r => r.json());
+  if (res.success) { toast('Video deleted'); loadPonnoVideoOverview(true); }
+}
+
 lucide.createIcons();
 if (window.location.hash && document.getElementById('tab-' + window.location.hash.slice(1))) {
   switchTab(window.location.hash.slice(1));
@@ -2188,10 +2954,11 @@ loadData();
 loadKeywordsLib();
 loadAnalytics();
 loadSocialOverview();
+loadPonnoVideoOverview();
 pollHuntStatus();
 setInterval(pollHuntStatus, 4000);
 setInterval(loadData, 10000);
-setInterval(loadSocialOverview, 5000);
+setInterval(loadSocialOverview, 10000);
 setInterval(tickHuntClock, 1000);
 </script>
 </body>
