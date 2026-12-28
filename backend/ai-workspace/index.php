@@ -365,7 +365,7 @@ $apiBase = '../api';
 https://ponnostack.shop
 
 👉 লাইভ ডেমো দেখতে পারেন:
-https://demo.ponnostack.shop
+https://zellomarket.ponnostack.shop/
 
 পছন্দ হলে জানাবেন, আপনার পেজের জন্যও সম্পূর্ণ রেডি করে দিতে পারব!</pre>
         </div>
@@ -389,7 +389,7 @@ https://demo.ponnostack.shop
 https://ponnostack.shop
 
 👉 সরাসরি লাইভ ডেমো টেস্ট করুন:
-https://demo.ponnostack.shop
+https://zellomarket.ponnostack.shop/
 
 আপনার পেজের জন্য রেডি করতে চাইলে কমেন্টে জানান অথবা সরাসরি ইনবক্স করুন!</pre>
       </div>
