@@ -576,6 +576,7 @@ class SocialVideoController extends Controller
      */
     public function uploadChunk(): void
     {
+        @set_time_limit(180);
         if (!$this->requireAdminOrFail()) {
             return;
         }
@@ -620,6 +621,7 @@ class SocialVideoController extends Controller
      */
     public function finishUpload(): void
     {
+        @set_time_limit(180);
         if (!$this->requireAdminOrFail()) {
             return;
         }

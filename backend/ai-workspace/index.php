@@ -1123,6 +1123,8 @@ https://demo.ponnostack.shop
             </div>
           </div>
 
+          <div id="vid-result-banner" class="hidden p-2.5 rounded-xl text-xs font-bold border"></div>
+
           <div class="grid grid-cols-3 gap-2 pt-0.5">
             <button type="button" id="btn-vid-schedule" onclick="submitPonnoVideo(false)"
                     class="col-span-2 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-extrabold shadow-2xs flex items-center justify-center gap-1.5 cursor-pointer">
@@ -2875,7 +2877,7 @@ async function submitPonnoVideo(postNow) {
     if (ponnoVidState.cancelled) throw new Error('UPLOAD_CANCELLED');
 
     // Step 3: Finish & Schedule natively on Facebook
-    setPonnoVidProgress(true, 96, 'Step 3/3 · Finalizing schedule on Facebook...', `${totalMB} / ${totalMB} MB`);
+    setPonnoVidProgress(true, 96, postNow ? 'Step 3/3 · Publishing live on Facebook...' : 'Step 3/3 · Finalizing schedule on Facebook...', `${totalMB} / ${totalMB} MB`);
     const finRes = await fetch(`${API}/social/video/finish`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -2897,8 +2899,16 @@ async function submitPonnoVideo(postNow) {
       throw new Error(finRes.message || 'Facebook failed to finalize video');
     }
 
-    setPonnoVidProgress(true, 100, 'Done! Scheduled on Facebook!', `${totalMB} / ${totalMB} MB`);
+    setPonnoVidProgress(true, 100, postNow ? 'Done! Uploaded to Facebook!' : 'Done! Scheduled on Facebook!', `${totalMB} / ${totalMB} MB`);
     toast(finRes.message || 'Video scheduled natively on Facebook!');
+    const rb = document.getElementById('vid-result-banner');
+    if (rb) {
+      const fUrl = finRes.data?.fb_post_url ? `<a href="${finRes.data.fb_post_url}" target="_blank" class="underline text-purple-700 ml-1">Open on Facebook &nearr;</a>` : '';
+      rb.className = 'p-2.5 rounded-xl text-xs font-bold border bg-emerald-50 text-emerald-900 border-emerald-200';
+      rb.innerHTML = postNow
+        ? `✅ Uploaded to Facebook! ${fUrl}<div class="text-[11px] font-medium text-emerald-700 mt-0.5">⏳ Facebook encodes HD videos in 1–2 minutes before showing on the Page feed.</div>`
+        : `✅ ${finRes.message || 'Scheduled natively on Facebook!'} ${fUrl}`;
+    }
     document.getElementById('vid-title-input').value = '';
     document.getElementById('vid-caption-input').value = '';
     ponnoVidState.customSlot = null;
@@ -2906,10 +2916,12 @@ async function submitPonnoVideo(postNow) {
     setTimeout(() => setPonnoVidProgress(false), 1800);
     await loadPonnoVideoOverview(true);
   } catch (err) {
-    if (String(err?.message) === 'UPLOAD_CANCELLED') {
-      toast('Video upload cancelled', 'err');
-    } else {
-      toast(err?.message || 'Video upload failed', 'err');
+    const msg = String(err?.message) === 'UPLOAD_CANCELLED' ? 'Video upload cancelled' : (err?.message || 'Video upload failed');
+    toast(msg, 'err');
+    const rb = document.getElementById('vid-result-banner');
+    if (rb) {
+      rb.className = 'p-2.5 rounded-xl text-xs font-bold border bg-rose-50 text-rose-800 border-rose-200';
+      rb.textContent = `❌ ${msg}`;
     }
     setPonnoVidProgress(false);
   } finally {
